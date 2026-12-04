@@ -3,6 +3,7 @@
 import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
+import { buildMetrics, defaultUnits, metricsFromLog } from './metrics';
 import { applySwaps, buildVolumeStats, buildWorkoutData, normalizeExercise } from './workoutRules';
 
 const STRENGTH = ['straight-set', 'superset', 'triset'];
@@ -97,15 +98,20 @@ function prepareExercise(raw, index, type, ctx) {
   } else {
     const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
     const cardio = ['conditioning', 'cardio', 'movement'].includes(type);
+    const units = defaultUnits(type);
     target = join([
       n > 1 && `${n} sets`, str(ex.reps) && `${str(ex.reps)}${/[a-z]/i.test(str(ex.reps)) ? '' : ' reps'}${str(ex.qualifier) ? ` ${str(ex.qualifier)}` : ''}`,
-      unit(ex.duration, ex.durationUnit, cardio ? 'min' : 'sec'), unit(ex.distance, ex.distanceUnit, cardio ? 'mi' : 'yd'),
+      unit(ex.duration, ex.durationUnit, units.time), unit(ex.distance, ex.distanceUnit, units.distance),
       str(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
       str(ex.calories) && `${str(ex.calories)} cal`,
     ]);
     if (cardio) {
-      rows = [ex.duration && row('Time', field(null, 'duration', unit(ex.duration, ex.durationUnit, 'min'))),
-        ex.distance && row('Distance', field(null, 'distance', unit(ex.distance, ex.distanceUnit, 'mi')))].filter(Boolean);
+      // Both boxes always: a 3 mile run has a time, and a 20 minute row has a distance.
+      // The unit is the label, so it's still there while they type.
+      const label = { sec: 'Seconds', min: 'Minutes', hr: 'Hours', m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
+      const all = (v) => (/^[\d.]+$/.test(str(v)) ? String(v * Math.max(n, 1)) : str(v));
+      rows = [row(label[ex.durationUnit || units.time] || 'Time', field(null, 'duration', all(ex.duration))),
+        row(label[ex.distanceUnit || units.distance] || 'Distance', field(null, 'distance', all(ex.distance)))];
     } else if (type === 'circuit' && ex.weight) rows = [row('Weight', field(0, 'weight', ex.weight))];
   }
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
@@ -140,13 +146,24 @@ export function prepare(json) {
   }));
 }
 
-// Same input plus { tracking, profile } -> what log-workout.php expects.
+// Same input plus { tracking, profile, minutes, effort } -> what log-workout.php expects.
 export function log(json) {
   const input = JSON.parse(json);
   const program = { ...input.program, blocks: dayBlocks(input) };
-  const trackingData = input.tracking || {};
+  const trackingData = { ...input.tracking };
+  // Typing a number means they did it, even if they forgot the check mark.
+  for (const k of Object.keys(trackingData)) {
+    const m = k.match(/^(\d+)-(\d+)-.*-(?!note$)\w+$/);
+    if (m && str(trackingData[k])) trackingData[`complete-${m[1]}-${m[2]}`] = true;
+  }
+  const maxes = input.maxes || {}; const profile = input.profile || {};
   return JSON.stringify({
-    workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes: input.maxes || {}, sprintPBs: input.sprintPBs || {}, isOneOnOne: false }),
-    volume_stats: buildVolumeStats({ program, trackingData, maxes: input.maxes || {}, profile: input.profile || {}, isOneOnOne: false }),
+    workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes, sprintPBs: input.sprintPBs || {}, isOneOnOne: false }),
+    volume_stats: {
+      ...buildVolumeStats({ program, trackingData, maxes, profile, isOneOnOne: false }),
+      metrics: buildMetrics({ blocks: program.blocks, tracking: trackingData, maxes, bodyWeight: Number(profile.weight) || 0, minutes: Number(input.minutes) || 0, effort: Number(input.effort) || 0 }),
+    },
   });
 }
+
+export const history = (json) => JSON.stringify(metricsFromLog(JSON.parse(json)));

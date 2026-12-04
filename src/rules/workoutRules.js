@@ -87,6 +87,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
     day,
     blocks: program?.blocks?.map((block, blockIndex) => ({
       type: block.type || 'straight-set',
+      rounds: block.rounds || '',
       trainerNotes: block.trainerNotes || block.notes || '',
       clientNotes: trackingData[`block-notes-${blockIndex}`] || '',
       exercises: block.exercises?.map((ex, exIndex) => {
@@ -181,6 +182,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           distanceUnit: ex.distanceUnit || 'mi',
           speedUnit: ex.speedUnit || 'mph',
           completed: isCompleted,
+          bodyweightPct: ex.bodyweightPct || '',
           qualifier: ex.qualifier || '',
           notes: ex.notes || '',
           clientNote: trackingData[`${blockIndex}-${exIndex}-null-note`] || '',

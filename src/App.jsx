@@ -15,6 +15,7 @@ import CongratulationsModal from './components/modals/CongratulationsModal';
 import SessionRecapModal from './components/modals/SessionRecapModal';
 import { appendScratchpadNote } from './utils/scratchpad';
 import { syncChatSession } from './utils/chatSession';
+import { buildMetrics } from './rules/metrics';
 import { applySwaps, buildVolumeStats, buildWorkoutData } from './rules/workoutRules';
 import { getExerciseByName, refreshExerciseIndex } from './data/exerciseIndex';
 import { stepVisibleDay, getVisibleDays } from './utils/visibleDays';
@@ -1341,6 +1342,8 @@ export default function App() {
 
       // Calculate volume stats from the actual program blocks + tracking data
       const volumeStats = buildVolumeStats({ program, trackingData, maxes, profile, isOneOnOne });
+      // The running totals. Never let them stop a workout from saving.
+      try { volumeStats.metrics = buildMetrics({ blocks: program?.blocks, tracking: trackingData, maxes, bodyWeight: Number(profile?.weight) || 0 }); } catch { /* totals can be rebuilt from the log */ }
 
       let result;
       if (isMockMode) {
