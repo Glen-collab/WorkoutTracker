@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { cnsLoadForDay } from '../../utils/cnsLoadCalc';
-import { projectDayStats } from './DailyTonnage';
+import { plannedStats } from '../../rules/metrics';
 import MetricSheet, { InfoDot } from '../common/MetricSheet';
 
 const s = {
@@ -122,12 +121,18 @@ const GRAPH_METRICS = [
   { key: 'cardio_miles', label: 'Distance (mi)', color: '#3b82f6', suffix: ' mi', info: 'distance' },
 ];
 
+const LOAD_WORDS = {
+  less: 'Lighter than your usual week.', normal: 'About the same as your usual week.', more: 'Harder than your usual week.',
+  much_more: 'A lot harder than your usual week. Tell your coach if you feel worn down.',
+};
+
 // Makes a stat tile tappable without changing how it looks.
 const tappable = { position: 'relative', cursor: 'pointer' };
 
-export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, daysPerWeek, totalWeeks, getWeeklyStats, liveStats, dayBlocks, allWorkouts, maxes, userWeight, userGender }) {
+export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, daysPerWeek, totalWeeks, getWeeklyStats, liveStats, allWorkouts, maxes, userWeight, userGender }) {
   const [weeklyData, setWeeklyData] = useState([]);
   const [graphMetric, setGraphMetric] = useState('tonnage');
+  const [load, setLoad] = useState(null);
   const [loaded, setLoaded] = useState(false);
   // Which stat's explainer sheet is open (null = closed).
   const [infoKey, setInfoKey] = useState(null);
@@ -138,19 +143,13 @@ export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, da
       const result = await getWeeklyStats({ email: userEmail, code: accessCode });
       if (result.success && result.data?.weeks) {
         setWeeklyData(result.data.weeks);
+        setLoad(result.data.load || null);
       }
     } catch { /* ignore */ }
     setLoaded(true);
   }, [getWeeklyStats, accessCode, userEmail]);
 
   useEffect(() => { fetchStats(); }, [fetchStats]);
-
-  // Today's neural cost, computed from the day's prescribed blocks (same engine
-  // as the builder's ⚡ CNS Load view). Used both as the "today" pill and as the
-  // current-week point on the CNS graph line.
-  const cnsToday = (() => {
-    try { return cnsLoadForDay(dayBlocks || [], maxes).total; } catch { return 0; }
-  })();
 
   // Build ALL weeks array (1 to totalWeeks), merging in actual data
   const numWeeks = totalWeeks || Math.max(currentWeek, ...weeklyData.map(w => w.week), 4);
@@ -173,11 +172,11 @@ export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, da
       const blocks = allWorkouts[key];
       if (!Array.isArray(blocks) || !blocks.length) continue;
       const acc = out[w] || (out[w] = { tonnage: 0, core_crunches: 0, cardio_minutes: 0, cardio_miles: 0, est_calories: 0, cns_load: 0 });
-      const p = projectDayStats(blocks, maxes, userWeight, userGender);
+      const p = plannedStats(blocks, maxes, { weight: userWeight, gender: userGender });
       acc.tonnage += p.tonnage; acc.core_crunches += p.core_crunches;
       acc.cardio_minutes += p.cardio_minutes; acc.cardio_miles += p.cardio_miles;
       acc.est_calories += p.est_calories;
-      try { acc.cns_load += cnsLoadForDay(blocks, maxes).total; } catch { /* skip */ }
+      acc.cns_load += p.cns_load;
     }
     return out;
   }, [allWorkouts, numWeeks, maxes, userWeight, userGender]);
@@ -209,53 +208,13 @@ export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, da
     if (w === currentWeek && liveStats) {
       weekData = {
         ...weekData,
-        tonnage: (weekData.tonnage || 0) + (liveStats.tonnage || 0),
-        core_crunches: (weekData.core_crunches || 0) + (liveStats.coreEquiv || 0),
-        cardio_minutes: (weekData.cardio_minutes || 0) + (liveStats.cardioMinutes || 0),
-        cardio_miles: (weekData.cardio_miles || 0) + (liveStats.cardioMiles || 0),
-        est_calories: (weekData.est_calories || 0) + (liveStats.estCalories || 0),
-        // Today's prescribed CNS load adds onto whatever's logged this week so
-        // the current point reflects the session in progress.
-        cns_load: (weekData.cns_load || 0) + cnsToday,
+        ...Object.fromEntries(GRAPH_METRICS.map(({ key }) => [key, (weekData[key] || 0) + (liveStats[key] || 0)])),
       };
     }
     allWeeks.push(weekData);
   }
 
   const currentStats = allWeeks.find(w => w.week === currentWeek);
-
-  // ACWR (acute:chronic) off the athlete's LOGGED weekly CNS — the live load-
-  // management flag. Uses weeks up to & incl. the current one; chronic = 4-week
-  // rolling average. Needs ≥2 weeks of real CNS history to mean anything.
-  const acwr = (() => {
-    const upto = allWeeks.filter(w => w.week <= currentWeek).map(w => Math.round(w.cns_load || 0));
-    const acute = upto[upto.length - 1] || 0;
-    const win = upto.slice(Math.max(0, upto.length - 4));
-    const chronic = win.length ? win.reduce((a, b) => a + b, 0) / win.length : 0;
-    const weeksWithLoad = upto.filter(v => v > 0).length;
-    return { acute, chronic: Math.round(chronic), ratio: chronic > 0 ? acute / chronic : 0, weeksWithLoad };
-  })();
-  const acwrZone = (() => {
-    if (acwr.weeksWithLoad < 2 || acwr.chronic <= 0) return null; // not enough history yet
-    const r = acwr.ratio;
-    if (r >= 1.5) return { label: 'SPIKE', emoji: '🔴', color: '#fca5a5' };
-    if (r >= 1.3) return { label: 'elevated', emoji: '🟠', color: '#fdba74' };
-    if (r >= 0.8) return { label: 'sweet spot', emoji: '🟢', color: '#86efac' };
-    return { label: 'unloading', emoji: '🔵', color: '#93c5fd' };
-  })();
-
-  // Does this PROGRAM ever produce neural load? ACWR needs 2 weeks of logged CNS
-  // before it means anything, and a fully hidden pill means nobody — athlete or
-  // visiting coach — ever learns the feature exists. But a program built from
-  // bodyweight, circuits and conditioning scores zero CNS forever, and parking a
-  // permanent "building baseline..." on that screen would read as broken rather
-  // than as waiting. So the placeholder is gated on the PLAN containing 80%+
-  // work, which the projection already tells us for free.
-  const planHasNeuralWork = React.useMemo(
-    () => cnsToday > 0 || Object.values(projection).some(p => (p?.cns_load || 0) > 0),
-    [projection, cnsToday],
-  );
-  const acwrWeeksNeeded = Math.max(0, 2 - acwr.weeksWithLoad);
 
   if (!loaded || (weeklyData.length === 0 && !currentStats)) return null;
 
@@ -284,35 +243,9 @@ export default function WeeklyStatsCard({ accessCode, userEmail, currentWeek, da
             {currentStats.workouts} / {daysPerWeek || '?'} workouts completed{' '}
             <span style={{ fontSize: '11px', opacity: 0.6 }}>ⓘ</span>
           </div>
-          {/* ACWR — live acute:chronic neural-load flag, off logged CNS history.
-              Tappable: this is the most jargon-heavy number in the app, and the
-              `title` tooltip it used to carry was invisible on a phone. */}
-          {acwrZone && (
-            <div
-              onClick={() => setInfoKey('acwr')}
-              role="button"
-              tabIndex={0}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: '0 0 10px', padding: '8px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: `1px solid ${acwrZone.color}55`, cursor: 'pointer' }}
-              title={`Acute ${acwr.acute.toLocaleString()} ÷ chronic ${acwr.chronic.toLocaleString()} (4-wk avg) — ${acwrZone.label}`}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.5px' }}>⚖️ ACWR</span>
-              <span style={{ fontSize: '18px', fontWeight: 800, color: acwrZone.color }}>{acwr.ratio.toFixed(2)}</span>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: acwrZone.color }}>{acwrZone.emoji} {acwrZone.label}</span>
-              <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)', fontWeight: 700 }}>ⓘ</span>
-            </div>
-          )}
-          {/* Baseline still building — muted, and only on programs that will
-              actually produce a reading (see planHasNeuralWork). */}
-          {!acwrZone && planHasNeuralWork && (
-            <div
-              onClick={() => setInfoKey('acwr')}
-              role="button"
-              tabIndex={0}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '7px', margin: '0 0 10px', padding: '7px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.18)', cursor: 'pointer' }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.45)', letterSpacing: '0.5px' }}>⚖️ ACWR</span>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: 'rgba(255,255,255,0.55)' }}>building baseline</span>
-              <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)' }}>
-                {acwrWeeksNeeded === 1 ? '1 more week' : 'needs 2 weeks'} ⓘ
-              </span>
+          {load && LOAD_WORDS[load.level] && (
+            <div style={{ ...s.progress, ...tappable, color: '#fff', fontWeight: 600 }} onClick={() => setInfoKey('load')} role="button" tabIndex={0}>
+              {LOAD_WORDS[load.level]}{' '}<span style={{ fontSize: '11px', opacity: 0.6 }}>ⓘ</span>
             </div>
           )}
           <div style={s.row}>

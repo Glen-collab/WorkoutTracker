@@ -5,12 +5,11 @@
 // Nothing here guesses from an exercise's name whether its weight "counts".
 import { cnsLoadForExercise } from '../utils/cnsLoadCalc';
 import { calculateWeight, get1RM } from '../utils/trackerHelpers';
+import { repFactor, weightFactor } from './exerciseFacts';
 import { normalizeExercise } from './workoutRules';
 
 const CARDIO = ['cardio', 'conditioning', 'movement'];
-const STRENGTH = ['straight-set', 'superset', 'triset', 'circuit'];
 const EASY = ['warmup', 'mobility', 'cooldown'];
-const DOUBLE = ['each', 'each arm', 'each leg', 'each side', 'all one arm first', 'all one leg first'];
 const METERS = { m: 1, yd: 0.9144, ft: 0.3048, km: 1000, mi: 1609.344 };
 const SECONDS = { sec: 1, min: 60, hr: 3600 };
 
@@ -63,10 +62,36 @@ function distanceKind(name, type) {
   return CARDIO.includes(type) ? 'other' : 'carry';
 }
 
+const CORE = /crunch|sit.?up|plank|\babs?\b|\bcore\b|hollow|v.?up|leg.?raise|flutter|pallof|dead.?bug|bird.?dog|russian.?twist|wood.?chop|anti.?rot|ab.?roll|dragon.?flag|hanging.?(knee|leg|toe)|toes.?to.?bar|knee.?to.?elbow|l.?sit\b|side.?bend|oblique/i;
+
+// ── Calories ────────────────────────────────────────────────────────────────
+// An estimate, the same way every time: energy = MET x body weight (kg) x hours.
+const MACHINES = [[/assault|air bike|echo/, 10], [/row/, 7], [/ski ?erg/, 7.5], [/stair|versa|jacob/, 9], [/elliptical/, 5], [/recumbent/, 5.5], [/bike|cycl|spin/, 7], [/swim/, 7], [/walk/, 3.5], [/run|jog|treadmill/, 8.3]];
+const PACE = { run: 160, bike: 275, row: 250, ski: 220, swim: 40 }; // meters a minute, when only the distance is known
+
+function cardioCalories(name, kind, seconds, meters, kg) {
+  const mins = seconds / 60 || meters / (PACE[kind] || 160);
+  let met = MACHINES.find(([re]) => re.test(name.toLowerCase()))?.[1] || 7;
+  if (kind === 'run' && seconds && meters) {
+    // Walking and running cost by speed (the ACSM equations).
+    const speed = Math.min(meters / mins, 400);
+    met = ((speed < 130 ? 0.1 : 0.2) * speed + 3.5) / 3.5;
+  }
+  return met * kg * (mins / 60);
+}
+
+// Lifting, rests included, by how hard they said it was.
+const liftingMET = (effort) => (!effort ? 5 : effort <= 4 ? 3.5 : effort <= 7 ? 5 : 6);
+
+/** Most people never type their weight in. Only calories use this. */
+export function getDefaultWeight(gender) { return gender === 'M' ? 200 : gender === 'F' ? 150 : 175; }
+
 const add = (o, k, v) => { if (v > 0) o[k] = (o[k] || 0) + v; };
 
-export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0, minutes = 0, effort = 0 }) {
-  const t = { planned: 0, done: 0, sets: 0, reps: 0, lifted: 0, body: 0, hold_sec: 0, cardio_sec: 0, heavy: 0 };
+export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0, gender = '', minutes = 0, effort = 0 }) {
+  const t = { planned: 0, done: 0, sets: 0, reps: 0, lifted: 0, body: 0, hold_sec: 0, cardio_sec: 0, heavy: 0, core: 0, calories: 0 };
+  const kg = (bodyWeight || getDefaultWeight(gender)) * 0.453592;
+  let easy = 0; let cardioMin = 0;
   const meters = {};
   let missingWeight = false;
 
@@ -84,7 +109,8 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const name = got(null, 'custom_name') || swapped || str(raw.name);
       const written = (typeof ex.sets === 'number' && ex.sets > 0 ? ex.sets : 0) || parseInt(ex.setsCount) || parseInt(ex.sets) || 1;
       const count = parseInt(got(0, 'sets')) || parseInt(got(null, 'sets')) || (written > 1 ? written : (type === 'circuit' && parseInt(block.rounds)) || 1);
-      const sides = DOUBLE.includes(str(ex.qualifier).toLowerCase()) ? 2 : Number(str(ex.qualifier).match(/^x([234]) combo$/)?.[1]) || 1;
+      const sides = repFactor(ex);
+      const held = weightFactor({ ...ex, name });
       const every = (f) => Array.from({ length: count }, (_, i) => f(i));
 
       // Time and distance. Typed on one line is the total; written by the coach is per set.
@@ -98,10 +124,18 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       let far = amount('distance', toMeters, ex.distanceUnit || units.distance);
       const times = every((i) => num(got(i, 'sprintTime')) && toSeconds(got(i, 'sprintTime'), 'sec'));
       if (ex.sprintDistance) far = toMeters(ex.sprintDistance, 'yd') * (times.filter(Boolean).length || count);
-      if (EASY.includes(type)) return; // counts as done, not as work
-      add(meters, ex.sprintDistance ? 'sprint' : distanceKind(name, type), far);
-      if (CARDIO.includes(type)) t.cardio_sec += seconds || times.reduce((a, b) => a + b, 0);
-      else if (!far) t.hold_sec += seconds * sides;
+      if (EASY.includes(type)) { easy += 1; return; } // counts as done, not as work
+      const kind = ex.sprintDistance ? 'sprint' : distanceKind(name, type);
+      const machine = num(ex.calories) || (/cal/i.test(str(ex.reps)) ? num(ex.reps) : 0);
+      add(meters, kind, far);
+      if (CARDIO.includes(type)) {
+        const secs = seconds || times.reduce((a, b) => a + b, 0);
+        t.cardio_sec += secs;
+        cardioMin += secs / 60 || far / (PACE[kind] || 160);
+        // The machine's own count when that's the goal ("15 cal"), otherwise the estimate.
+        t.calories += !secs && !far && machine ? machine * count : cardioCalories(name, kind, secs, far, kg);
+      } else if (!far) t.hold_sec += seconds * sides;
+      const core = CORE.test(name) || ['core', 'abs'].includes(type);
 
       // Sets, reps and pounds.
       const pcts = ex.isPercentageBased && !swapped && Array.isArray(ex.percentages) ? ex.percentages : [];
@@ -110,14 +144,17 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const share = swapped ? 0 : num(ex.bodyweightPct);
       if (share && !bodyWeight) missingWeight = true;
       const heavySets = [];
-      if (STRENGTH.includes(type)) t.sets += count;
+      if (!CARDIO.includes(type)) t.sets += count;
       const lift = (weight, reps) => {
-        if (!/assisted/i.test(name)) t.lifted += weight * reps * sides;
+        if (!/assisted/i.test(name)) t.lifted += weight * reps * held;
         t.body += bodyWeight * (share / 100) * reps * sides;
       };
       every((i) => {
-        const reps = num(got(i, 'reps')) || num(got(null, 'reps')) || (/cal/i.test(str(ex.reps)) ? 0 : num(ex.repsPerSet?.[i]) || num(list.length > 1 ? list[i] : ex.reps));
-        if (!reps || seconds || far) return;
+        const typedReps = num(got(i, 'reps')) || num(got(null, 'reps'));
+        const reps = typedReps || (/cal/i.test(str(ex.reps)) ? 0 : num(ex.repsPerSet?.[i]) || num(list.length > 1 ? list[i] : ex.reps));
+        // A hold with "10 reps" left on it by the builder is a hold, unless they typed a weight and reps.
+        if (!reps || ((seconds || far) && !(typedReps && pounds(got(i, 'weight'))))) return;
+        if (core) t.core += reps * sides;
         const typed = pounds(got(i, 'weight')) || pounds(got(null, 'weight')) || (type === 'circuit' ? pounds(got(0, 'weight')) : 0);
         const weight = typed || (oneRM && pcts[i] ? calculateWeight(oneRM, pcts[i]) : 0) || (swapped ? 0 : pounds(ex.weight));
         t.reps += reps * sides;
@@ -132,6 +169,7 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
           }
         }
       });
+      if (core && seconds) t.core += (seconds * sides) / 2; // 2 seconds held = 1 crunch
       // Near-max work, from the weight that was on the bar.
       t.heavy += cnsLoadForExercise(heavySets.length ? { ...ex, name, isPercentageBased: true, sets: heavySets } : { ...ex, name, setsCount: count, percentages: [], weight: '' }, maxes).load || 0;
     });
@@ -139,13 +177,38 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
 
   const mins = minutes > 0 && minutes <= 600 ? Math.round(minutes) : 0;
   const hard = effort >= 1 && effort <= 10 ? Math.round(effort) : 0;
+  // Lifting time: what's left of the workout after cardio, or 2 minutes a set when they didn't say.
+  const lifting = mins ? Math.max(0, mins - cardioMin) : t.sets * 2 + easy;
+  t.calories += liftingMET(hard) * kg * (lifting / 60);
   Object.keys(t).forEach((k) => { t[k] = Math.round(t[k]); });
   Object.keys(meters).forEach((k) => { meters[k] = Math.round(meters[k]); });
   return { v: 1, ...t, meters, minutes: mins, effort: hard, load: mins * hard, ...(missingWeight ? { needs_body_weight: true } : {}) };
 }
 
-// A workout logged before this file existed, worked out the same way.
-export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWeight, trainer_logged: coach }) {
+/** What the website's cards, emails and charts read. One workout in, one set of totals out. */
+export function workoutStats({ blocks, tracking, maxes, profile, minutes, effort }) {
+  const typed = tracking || {};
+  const m = buildMetrics({ blocks, tracking: typed, maxes: maxes || {}, bodyWeight: Number(profile?.weight) || 0, gender: profile?.gender,
+    minutes: Number(minutes ?? typed['session-end-null-minutes']) || 0, effort: Number(effort ?? typed['session-end-null-effort']) || 0 });
+  return { ...summary(m), metrics: m };
+}
+
+function summary(m) {
+  const far = ['run', 'bike', 'row', 'ski', 'swim', 'other'].reduce((a, k) => a + (m.meters[k] || 0), 0);
+  return { tonnage: m.lifted + m.body, core_crunches: m.core, cardio_minutes: Math.round(m.cardio_sec / 6) / 10,
+    cardio_miles: Math.round(far / 16.09344) / 100, est_calories: m.calories, cns_load: m.heavy };
+}
+
+/** The plan for a day: everything done exactly as written. */
+export function plannedStats(blocks, maxes, profile) {
+  const tracking = {};
+  (blocks || []).forEach((b, bi) => (b.exercises || []).forEach((_, ei) => { tracking[`complete-${bi}-${ei}`] = true; }));
+  return workoutStats({ blocks, tracking, maxes, profile });
+}
+
+// A workout logged before this file existed, worked out the same way. The log left out
+// parts of the plan (percents, units), so `plan` is that day's blocks from the program.
+export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWeight, trainer_logged: coach, plan }) {
   const tracking = {};
   const list = data?.blocks || [];
   // Coaches often log a session without check marks: then everything was done.
@@ -157,6 +220,7 @@ export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWei
       const put = (k, v) => { if (str(v)) tracking[`${bi}-${ei}-${k}`] = v; };
       (e.weights || []).forEach((v, i) => put(`${i}-weight`, v || e.prescribedWeights?.[i]));
       (e.actualReps || []).forEach((v, i) => put(`${i}-reps`, v));
+      Object.entries(e.extraRows || {}).forEach(([k, v]) => put(k, v));
       (e.sprintTimes || []).forEach((v, i) => put(`${i}-sprintTime`, v));
       for (const [f, per, total] of [['duration', e.durations, e.actualDuration], ['distance', e.distances, e.actualDistance]]) {
         if (per?.some((v) => str(v))) per.forEach((v, i) => put(`${i}-${f}`, v)); else put(`null-${f}`, total);
@@ -165,12 +229,14 @@ export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWei
       put('null-sets', e.customSets); put('null-reps', e.customReps); put('null-weight', e.customWeight);
       // Old logs saved "min" and "mi" whenever the coach left the unit blank.
       const strength = !CARDIO.includes(type);
+      const planned = plan?.[bi]?.exercises?.[ei];
+      if (planned && str(planned.name) === str(e.prescribedName || e.name)) return planned;
       return { name: e.prescribedName || e.name, setsCount: e.sets, reps: e.targetReps, repsPerSet: e.repsPerSet, percentages: e.percentages,
-        isPercentageBased: e.isPercentageBased, qualifier: e.qualifier, bodyweightPct: e.bodyweightPct,
+        isPercentageBased: e.isPercentageBased, qualifier: e.qualifier, bodyweightPct: e.bodyweightPct, dumbbells: e.dumbbells, calories: e.calories,
         duration: e.targetDuration, distance: e.targetDistance, sprintDistance: e.sprintDistance, targetPct: e.targetPct,
         durationUnit: strength && e.durationUnit === 'min' && num(e.targetDuration) >= 10 ? units.time : e.durationUnit,
         distanceUnit: strength && e.distanceUnit === 'mi' ? units.distance : e.distanceUnit };
     }) };
   });
-  return buildMetrics({ blocks, tracking, maxes, bodyWeight: num(bodyWeight) });
+  return workoutStats({ blocks, tracking, maxes, profile: { weight: num(bodyWeight) } });
 }

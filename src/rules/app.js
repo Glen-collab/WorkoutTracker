@@ -3,8 +3,9 @@
 import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
-import { buildMetrics, defaultUnits, metricsFromLog } from './metrics';
-import { applySwaps, buildVolumeStats, buildWorkoutData, normalizeExercise } from './workoutRules';
+import { dumbbells } from './exerciseFacts';
+import { defaultUnits, metricsFromLog, workoutStats } from './metrics';
+import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 
 const STRENGTH = ['straight-set', 'superset', 'triset'];
 const str = (v) => (v == null || v === false ? '' : String(v).trim());
@@ -117,7 +118,7 @@ function prepareExercise(raw, index, type, ctx) {
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
   const library = ctx.videos?.[str(raw.name).toLowerCase()];
   return {
-    index, name, target: str(target), rows,
+    index, name, target: str(target), rows, each: dumbbells({ ...ex, name }) === 2,
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),
     video: raw.swappedName ? videoURL(raw.swappedVideo) : (videoURL(ctx.overrides?.[raw.name]) || videoURL(raw.youtube) || videoURL(library)),
   };
@@ -159,10 +160,7 @@ export function log(json) {
   const maxes = input.maxes || {}; const profile = input.profile || {};
   return JSON.stringify({
     workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes, sprintPBs: input.sprintPBs || {}, isOneOnOne: false }),
-    volume_stats: {
-      ...buildVolumeStats({ program, trackingData, maxes, profile, isOneOnOne: false }),
-      metrics: buildMetrics({ blocks: program.blocks, tracking: trackingData, maxes, bodyWeight: Number(profile.weight) || 0, minutes: Number(input.minutes) || 0, effort: Number(input.effort) || 0 }),
-    },
+    volume_stats: workoutStats({ blocks: program.blocks, tracking: trackingData, maxes, profile, minutes: input.minutes, effort: input.effort }),
   });
 }
 

@@ -18,9 +18,9 @@ export const METRIC_INFO = {
     short: 'The total pounds you moved — weight times reps, added up across every set. It is the simplest measure of how much work you actually did.',
     more: [
       'Bench 100 lbs for 10 reps and that is 1,000 lbs of tonnage, even though you never had 1,000 lbs on the bar. Do that for 3 sets and it is 3,000.',
-      'Only exercises you mark complete count, and moves done "each side" count double — because you really did do both sides.',
+      'Only exercises you mark complete count, and moves done "each side" count double, because you really did do both sides. Type the weight of one dumbbell: two 50s count as 100.',
       'Never compare your tonnage to somebody else\'s. Squats and deadlifts pile up huge numbers; an arm day never will. Compare it to your own last week. Climbing means you are doing more work than you used to. A planned drop usually means a deload week, which is where the strength actually shows up.',
-      'Bodyweight moves, stretching and cardio do not add tonnage — there is no bar to count. They show up in Core, Calories and Cardio instead.',
+      'Pull-ups, push-ups and other bodyweight moves count the share of your body weight your coach sets. Stretching and cardio do not add tonnage.',
     ],
   },
 
@@ -32,7 +32,7 @@ export const METRIC_INFO = {
       'Core is hard to score. A 60-second plank and 20 crunches are both real work but nothing alike, so we translate everything into one currency.',
       'Reps count as reps. Holds count as one crunch for every 2 seconds — so a 60-second plank comes out around 30. Anything done each side counts double.',
       'It is a tracking estimate, not a scientific figure. The point is not the number itself, it is watching it climb over the weeks.',
-      'Core work deliberately does not add to Tonnage. If it did, an ab circuit would look like a heavy squat day.',
+      'If you hold a weight for your core work, that weight counts in Tonnage too.',
     ],
   },
 
@@ -42,7 +42,7 @@ export const METRIC_INFO = {
     short: 'Total minutes of conditioning work — treadmill, rower, bike, sled, intervals. Only counts what you marked complete.',
     more: [
       'Conditioning is tracked on its own clock because it is a different kind of work than lifting. Twenty hard minutes on a rower does not belong in a tonnage number.',
-      'If you enter distance but no time, we estimate the minutes from a normal pace for that machine — so 1,000 m on the rower still shows up even if you never looked at the clock.',
+      'Only time you enter, or time your coach wrote, counts here. Planks and holds are kept separate.',
       'Rest between intervals is not subtracted. This is the time you spent on the machine, not pure working time.',
     ],
   },
@@ -63,7 +63,7 @@ export const METRIC_INFO = {
     title: 'Estimated calories',
     short: 'A rough estimate of the energy you burned this session, based on your bodyweight, how long you worked, and how hard.',
     more: [
-      'It adds up a few pieces: a standard rate for each cardio machine, a base rate for time spent lifting, a bonus that scales with your tonnage, and a per-rep rate for bodyweight moves. All of it is scaled to your bodyweight, which is why filling in your weight makes it more accurate.',
+      'It uses how long you trained, how hard you said it was, your cardio time and distance, and your body weight. Fill those in and it gets more accurate.',
       'The word estimate is doing real work in that sentence. No app, no watch and no cardio machine actually measures your calorie burn — every one of them is running a formula on a handful of inputs. Ours is no different.',
       'Use it to compare your own sessions to each other. Do not use it as a number to eat back at the end of the day.',
     ],
@@ -81,18 +81,14 @@ export const METRIC_INFO = {
     ],
   },
 
-  acwr: {
+  load: {
     emoji: '⚖️',
-    title: 'ACWR — are you ramping up too fast?',
-    short: 'Acute:Chronic Workload Ratio. This week\'s hard work divided by your average over the last 4 weeks. It answers one question: am I piling on more than my body has adapted to?',
+    title: 'Compared to your usual week',
+    short: 'The last 7 days next to your normal week. It uses how long you trained and how hard you said it was.',
     more: [
-      '1.00 means this week is a completely normal week for you. Everything else is measured against your own recent history, so it means the same thing for a beginner as it does for a college athlete.',
-      '🟢 0.8 – 1.3 is the sweet spot. Enough new work to force progress, not enough to outrun your recovery.',
-      '🟠 1.3 – 1.5 is elevated. Fine for a week, worth watching.',
-      '🔴 Above 1.5 is a spike — over 50% more hard work than you are used to. This is the classic setup for a pulled something, and it is the one number in the app worth acting on.',
-      '🔵 Below 0.8 is unloading — a deload. Backing off on purpose is how you cash in the work you already did.',
-      'Read it as a story, not a snapshot. Red followed by blue is a planned peak into a recovery week, and that is a good thing. Red that stays red week after week is a load climb nobody planned — that is the one to fix.',
-      'Until you have logged 2 weeks it reads "building baseline" — the average it measures you against does not exist yet. And if your program has no near-max work in it at all, it stays hidden entirely, because there is no neural load to weigh.',
+      'Minutes times effort puts lifting, running and class on the same scale.',
+      'It shows up after about a month, once most of your workouts have an effort and a time.',
+      'A lighter week is often planned. If it says a lot harder and you feel worn down, tell your coach.',
     ],
   },
 

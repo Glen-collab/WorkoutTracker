@@ -3,7 +3,8 @@ import HelpTip from '../common/HelpTip';
 import { markOnboarding } from '../../hooks/useTrackerAPI';
 import ProgramHeader from './ProgramHeader';
 import BlockCard from './BlockCard';
-import DailyTonnage, { calcBlockTonnage, calcCardio, getDefaultWeight } from './DailyTonnage';
+import DailyTonnage from './DailyTonnage';
+import { workoutStats } from '../../rules/metrics';
 import WeeklyStatsCard from './WeeklyStatsCard';
 import ChallengeCard from './ChallengeCard';
 import ScratchPadCard from './ScratchPadCard';
@@ -243,39 +244,10 @@ export default function ProgramView({
   const displayInches = heightTotal ? heightTotal % 12 : '';
 
   // Calculate live stats for current session (to update weekly card in real-time)
-  const liveStats = useMemo(() => {
-    const userWeight = profile?.weight || 0;
-    const userGender = profile?.gender || '';
-    const effectiveWeight = userWeight > 0 ? userWeight : getDefaultWeight(userGender);
-    const weightKg = effectiveWeight * 0.453592;
-
-    let tonnage = 0, coreEquiv = 0, cardioMinutes = 0, cardioMiles = 0, cardioCal = 0;
-    let completedExercises = 0;
-
-    (blocks || []).forEach((block, blockIndex) => {
-      const bt = calcBlockTonnage(block, maxes || {}, trackingData, blockIndex, userWeight, userGender);
-      tonnage += bt.tonnage;
-      coreEquiv += bt.coreEquiv;
-      const c = calcCardio(block, trackingData, blockIndex, weightKg);
-      cardioMinutes += c.minutes;
-      cardioMiles += c.miles;
-      cardioCal += c.calories;
-      // Count completed exercises for calorie estimate
-      (block.exercises || []).forEach((ex, exIndex) => {
-        if (trackingData?.[`complete-${blockIndex}-${exIndex}`]) completedExercises++;
-      });
-    });
-
-    // Calorie estimate: MET formula + work bonuses
-    const strengthMinutes = completedExercises * 3;
-    const baseMET = 6;
-    const strengthCal = baseMET * weightKg * (strengthMinutes / 60);
-    const tonnageBonus = (tonnage / 1000) * 10; // ~10 cal per 1000 lbs lifted
-
-    const estCalories = Math.round(strengthCal + tonnageBonus + cardioCal);
-
-    return { tonnage: Math.round(tonnage), coreEquiv: Math.round(coreEquiv), cardioMinutes: Math.round(cardioMinutes * 10) / 10, cardioMiles: Math.round(cardioMiles * 100) / 100, estCalories };
-  }, [blocks, maxes, trackingData, profile]);
+  const liveStats = useMemo(
+    () => workoutStats({ blocks, tracking: trackingData, maxes, profile }),
+    [blocks, maxes, trackingData, profile],
+  );
 
   return (
     <div style={s.container}>
@@ -540,13 +512,31 @@ export default function ProgramView({
           daysPerWeek={travelMode ? daysPerWeek : getVisibleDays(daysPerWeek, hiddenDays).length}
           totalWeeks={totalWeeks}
           getWeeklyStats={getWeeklyStats}
-          liveStats={liveStats}
-          dayBlocks={blocks}
+          // A day that's already logged is in the week's totals. Don't add it twice.
+          liveStats={savedWorkout ? null : liveStats}
           allWorkouts={program?.allWorkouts}
           maxes={maxes}
           userWeight={profile?.weight || 0}
           userGender={profile?.gender || ''}
         />
+
+        <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: '12px', padding: '14px 16px', marginTop: '16px', color: '#fff' }}>
+          <div style={{ fontSize: '15px', fontWeight: 700, marginBottom: '10px' }}>How hard was it? <span style={{ fontWeight: 400, opacity: 0.8 }}>1 is very easy, 10 is all you had</span></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' }}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+              const on = String(trackingData?.['session-end-null-effort'] || '') === String(n);
+              return (
+                <button key={n} type="button" aria-pressed={on} onClick={() => onUpdateTracking('session', 'end', null, 'effort', on ? '' : String(n))}
+                  style={{ minHeight: '44px', borderRadius: '8px', border: 'none', fontSize: '16px', fontWeight: 700, cursor: 'pointer', background: on ? '#fff' : 'rgba(255,255,255,0.18)', color: on ? '#764ba2' : '#fff' }}>{n}</button>
+              );
+            })}
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '12px', fontSize: '15px', fontWeight: 700 }}>
+            How many minutes did it take?
+            <input type="number" inputMode="numeric" value={trackingData?.['session-end-null-minutes'] || ''} onChange={(e) => onUpdateTracking('session', 'end', null, 'minutes', e.target.value)}
+              style={{ width: '80px', minHeight: '44px', boxSizing: 'border-box', padding: '8px', borderRadius: '8px', border: 'none', fontSize: '16px', textAlign: 'center' }} />
+          </label>
+        </div>
 
         <div style={s.actionBar}>
           <button style={s.logBtn} onClick={onLogWorkout}>

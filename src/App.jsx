@@ -15,8 +15,8 @@ import CongratulationsModal from './components/modals/CongratulationsModal';
 import SessionRecapModal from './components/modals/SessionRecapModal';
 import { appendScratchpadNote } from './utils/scratchpad';
 import { syncChatSession } from './utils/chatSession';
-import { buildMetrics } from './rules/metrics';
-import { applySwaps, buildVolumeStats, buildWorkoutData } from './rules/workoutRules';
+import { workoutStats } from './rules/metrics';
+import { applySwaps, buildWorkoutData } from './rules/workoutRules';
 import { getExerciseByName, refreshExerciseIndex } from './data/exerciseIndex';
 import { stepVisibleDay, getVisibleDays } from './utils/visibleDays';
 import WeeklySummaryModal from './components/modals/WeeklySummaryModal';
@@ -248,10 +248,19 @@ export default function App() {
           }
         }
 
-        // Also mark as complete if there's any data for this exercise
-        if (weights.some(w => w) || actualReps.some(r => r)) {
+        // Planned reps are saved even for skipped exercises, so trust the check mark.
+        // Very old logs have none: there, any number means done.
+        if (ex.completed ?? (weights.some(w => w) || actualReps.some(r => r))) {
           newTracking[`complete-${blockIndex}-${exIndex}`] = true;
         }
+
+        // Times and distances too, or logging the day again would put the plan back.
+        for (const [field, perSet, total] of [['duration', ex.durations, ex.actualDuration], ['distance', ex.distances, ex.actualDistance]]) {
+          if (perSet?.some(Boolean)) perSet.forEach((v, i) => { if (v) newTracking[`${blockIndex}-${exIndex}-${i}-${field}`] = v; });
+          else if (total) newTracking[`${blockIndex}-${exIndex}-null-${field}`] = total;
+        }
+        Object.entries(ex.extraRows || {}).forEach(([k, v]) => { newTracking[`${blockIndex}-${exIndex}-${k}`] = v; });
+        (ex.sprintTimes || []).forEach((v, i) => { newTracking[`${blockIndex}-${exIndex}-${i}-sprintTime`] = v; });
 
         // Restore the coach's per-exercise note so it's there on reopen.
         if (ex.clientNote) {
@@ -1341,9 +1350,7 @@ export default function App() {
       }
 
       // Calculate volume stats from the actual program blocks + tracking data
-      const volumeStats = buildVolumeStats({ program, trackingData, maxes, profile, isOneOnOne });
-      // The running totals. Never let them stop a workout from saving.
-      try { volumeStats.metrics = buildMetrics({ blocks: program?.blocks, tracking: trackingData, maxes, bodyWeight: Number(profile?.weight) || 0 }); } catch { /* totals can be rebuilt from the log */ }
+      const volumeStats = workoutStats({ blocks: program?.blocks, tracking: trackingData, maxes, profile });
 
       let result;
       if (isMockMode) {

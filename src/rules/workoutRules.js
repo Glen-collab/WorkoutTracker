@@ -2,9 +2,7 @@
 // bundles it (see src/rules/app.js), so a set, a weight or a total can never mean
 // something different on one of them. No React and no browser APIs in here.
 
-import { calcBlockTonnage, calcCardio, getDefaultWeight } from '../components/program/DailyTonnage';
 import { applyExerciseDefaults } from '../data/exerciseDefaults';
-import { cnsLoadForDay } from '../utils/cnsLoadCalc';
 import { computeTargetTime } from '../utils/sprintTargets';
 
 // Builder format -> the flat shape everything else reads.
@@ -93,9 +91,18 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
       exercises: block.exercises?.map((ex, exIndex) => {
         // setsCount-first: an empty sets[] array must not collapse the count
         // to 0 (which would log zero sets for the exercise).
-        const setsCount = (typeof ex.sets === 'number' && ex.sets > 0)
-          ? ex.sets
+        // Count the rows the screen shows: setsCount can be older than sets[], and
+        // the client's last set was lost.
+        const shown = normalizeExercise(ex, ex).sets;
+        const setsCount = (typeof shown === 'number' && shown > 0)
+          ? shown
           : (parseInt(ex.setsCount) || (Array.isArray(ex.sets) ? ex.sets.length : parseInt(ex.sets)) || 1);
+        // Drop and strip rows under a set, kept by the key they were typed into.
+        const extraRows = {};
+        for (const [k, v] of Object.entries(trackingData)) {
+          const m = k.match(/^(\d+)-(\d+)-(\d+-(?:drop|strip)-(?:weight|reps))$/);
+          if (m && +m[1] === blockIndex && +m[2] === exIndex && v) extraRows[m[3]] = v;
+        }
         // 1-on-1: an untouched pre-filled reps box logs the prescribed reps.
         const prescribedReps = String(ex.reps || ex.repsPerSet?.[0] || '').match(/\d+/)?.[0] || '';
 
@@ -162,6 +169,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           prescribedWeights,
           durations,
           distances,
+          extraRows,
           isPercentageBased: !!ex.isPercentageBased,
           percentages: ex.percentages || [],
           repsPerSet: ex.repsPerSet || [],
@@ -183,6 +191,8 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           speedUnit: ex.speedUnit || 'mph',
           completed: isCompleted,
           bodyweightPct: ex.bodyweightPct || '',
+          dumbbells: ex.dumbbells || '',
+          calories: ex.calories || '',
           qualifier: ex.qualifier || '',
           notes: ex.notes || '',
           clientNote: trackingData[`${blockIndex}-${exIndex}-null-note`] || '',
@@ -214,98 +224,5 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
         return result;
       }),
     })) || [],
-  };
-}
-
-// Tonnage, cardio and calories for the logged day.
-export function buildVolumeStats({ program, trackingData, maxes, profile, isOneOnOne }) {
-  const userGender = profile?.gender || '';
-  const userWeight = profile?.weight || getDefaultWeight(userGender);
-  const weightKg = userWeight * 0.453592;
-
-  // 1-on-1: the prescribed reps shown greyed in each box aren't in
-  // trackingData until touched, so the volume math (which reads
-  // trackingData) would miss them. Build an effective copy that fills any
-  // empty reps with the prescribed value so a left-alone "got all 10" set
-  // still counts. Only complete exercises count toward tonnage anyway, so
-  // filling every set is safe.
-  let volTracking = trackingData;
-  if (isOneOnOne) {
-    volTracking = { ...trackingData };
-    (program?.blocks || []).forEach((block, bi) => {
-      (block.exercises || []).forEach((ex, ei) => {
-        const sc = (typeof ex.sets === 'number' && ex.sets > 0)
-          ? ex.sets
-          : (parseInt(ex.setsCount) || (Array.isArray(ex.sets) ? ex.sets.length : parseInt(ex.sets)) || 1);
-        const presc = String(ex.reps || ex.repsPerSet?.[0] || '').match(/\d+/)?.[0] || '';
-        for (let si = 0; si < sc; si++) {
-          const rk = `${bi}-${ei}-${si}-reps`;
-          if (volTracking[rk] === '' || volTracking[rk] == null) {
-            const perSet = ex.repsPerSet?.[si] ? (String(ex.repsPerSet[si]).match(/\d+/)?.[0] || '') : '';
-            const v = perSet || presc;
-            if (v) volTracking[rk] = v;
-          }
-        }
-      });
-    });
-  }
-  let totalTonnage = 0, totalCore = 0, totalCardioMin = 0, totalCardioMiles = 0, totalCardioCal = 0;
-  let totalBwCalories = 0; // Tiered bodyweight/functional exercise calories
-  let completedExercises = 0;
-  let warmupExercises = 0, cooldownExercises = 0;
-  (program?.blocks || []).forEach((block, blockIndex) => {
-    const blockType = block.type || 'straight-set';
-
-    // Count warm-up and cooldown exercises for flat-rate calories
-    if (blockType === 'warmup' || blockType === 'mobility') {
-      warmupExercises += (block.exercises || []).length;
-      return; // Skip further processing for warmup/mobility
-    }
-    if (blockType === 'cooldown') {
-      cooldownExercises += (block.exercises || []).length;
-      return; // Skip further processing for cooldown
-    }
-
-    const bt = calcBlockTonnage(block, maxes || {}, volTracking, blockIndex, userWeight, userGender);
-    totalTonnage += bt.tonnage;
-    totalCore += bt.coreEquiv;
-    totalBwCalories += bt.bwCalories || 0; // Add tiered bodyweight calories
-    const c = calcCardio(block, volTracking, blockIndex, weightKg);
-    totalCardioMin += c.minutes;
-    totalCardioMiles += c.miles;
-    totalCardioCal += c.calories;
-    // Count completed exercises for calorie estimate (only weighted exercises)
-    (block.exercises || []).forEach((ex, exIndex) => {
-      if (trackingData?.[`complete-${blockIndex}-${exIndex}`]) completedExercises++;
-    });
-  });
-
-  // Calorie estimate
-  // Warm-up: 4 kcal per exercise (more dynamic)
-  // Cooldown: 3 kcal per exercise (slower, parasympathetic)
-  const warmupCal = warmupExercises * 4;
-  const cooldownCal = cooldownExercises * 3;
-
-  // Strength: MET formula + work bonuses (only for weighted exercises)
-  const strengthMinutes = completedExercises * 3;
-  const baseMET = 6;
-  const strengthCal = baseMET * weightKg * (strengthMinutes / 60);
-  const tonnageBonus = (totalTonnage / 1000) * 10; // ~10 cal per 1000 lbs lifted
-
-  // Total: warmup + cooldown + strength + tonnage bonus + bodyweight + cardio (per-exercise MET-based)
-  const estCalories = Math.round(warmupCal + cooldownCal + strengthCal + tonnageBonus + totalBwCalories + totalCardioCal);
-
-  // Neural load of the prescribed session — stored in volume_stats (JSON,
-  // no migration) so get-weekly-stats can sum it into a cross-week CNS line.
-  let cnsLoad = 0;
-  try { cnsLoad = cnsLoadForDay(program?.blocks || [], maxes).total; } catch { cnsLoad = 0; }
-
-  return {
-    tonnage: Math.round(totalTonnage),
-    core_crunches: Math.round(totalCore),
-    cardio_minutes: Math.round(totalCardioMin * 10) / 10,
-    cardio_miles: Math.round(totalCardioMiles * 100) / 100,
-    est_calories: estCalories,
-    cns_load: cnsLoad,
   };
 }
