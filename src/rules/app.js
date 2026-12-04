@@ -1,0 +1,152 @@
+// Entry point for the iPhone app: the same rules as the website, behind two calls
+// that take and return JSON. Built into the app by `bin/update-rules.sh` there.
+import { isFunctional } from '../components/program/DailyTonnage';
+import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
+import { computeTargetTime } from '../utils/sprintTargets';
+import { applySwaps, buildVolumeStats, buildWorkoutData, normalizeExercise } from './workoutRules';
+
+const STRENGTH = ['straight-set', 'superset', 'triset'];
+const str = (v) => (v == null || v === false ? '' : String(v).trim());
+// "30" + sec -> "30 sec", but "30 sec each" is already complete.
+const unit = (v, u, d) => (str(v) ? (/[a-z]/i.test(str(v)) ? str(v) : `${str(v)} ${u || d}`) : '');
+const join = (parts, sep = ', ') => parts.filter(Boolean).join(sep);
+const digits = (v) => str(v).match(/\d+/)?.[0] || '';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+const field = (set, name, hint) => ({ key: `${set}-${name}`, name, hint: str(hint) });
+const row = (label, ...fields) => ({ label, fields: fields.filter(Boolean) });
+
+function videoURL(v) {
+  const s = str(v);
+  if (!s) return '';
+  return s.includes('://') ? s : `https://iframe.videodelivery.net/${s}`;
+}
+
+function strengthRows(raw, ex, maxes, last) {
+  const count = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(ex.setsCount) || parseInt(ex.sets) || 1);
+  const q = str(ex.qualifier);
+  const dropType = q === 'drop set' || q === 'strip set';
+  const tail = q && !dropType ? ` ${q}` : '';
+  const each = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+
+  if (!ex.isPercentageBased && (ex.duration || ex.distance)) {
+    const what = join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]);
+    return {
+      target: `${plural(count, 'set')} of ${what}${tail}`,
+      rows: ex.weight ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'weight', ex.weight))]) : [],
+    };
+  }
+  if (isFunctional(ex.name)) {
+    const what = join([str(ex.reps) && `${str(ex.reps)} reps`, unit(ex.duration, ex.durationUnit, 'sec')]);
+    return { target: `${plural(count, 'set')}${what ? ` of ${what}` : ''}${tail}`, rows: ex.reps ? [row('Reps', field(0, 'reps', ex.reps))] : [] };
+  }
+
+  const pcts = Array.isArray(ex.percentages) ? ex.percentages : [];
+  const base = ex.baseMax;
+  const repsAt = (i) => str(ex.repsPerSet?.[i]) || str(ex.reps);
+  // Drop and strip sets add lighter rows under the main one.
+  const extras = (i, weight) => [
+    dropType && Number(ex.dropRepsPerSet?.[i]) > 0 && row('Drop', field(`${i}-drop`, 'weight', weight?.(ex.dropPercentages?.[i])), field(`${i}-drop`, 'reps', ex.dropRepsPerSet[i])),
+    q === 'strip set' && Number(ex.stripRepsPerSet?.[i]) > 0 && row('Strip', field(`${i}-strip`, 'weight', weight?.(ex.stripPercentages?.[i])), field(`${i}-strip`, 'reps', ex.stripRepsPerSet[i])),
+  ].filter(Boolean);
+
+  if (ex.isPercentageBased && pcts.length && base === 'bodyweight') {
+    return {
+      target: `Bodyweight, ${plural(pcts.length, 'set')}${tail}`,
+      rows: each(pcts.length, (i) => [ex.duration && !ex.reps
+        ? row(`Set ${i + 1}`, field(i, 'duration', unit(ex.duration, ex.durationUnit, 'sec')))
+        : row(`Set ${i + 1}`, field(i, 'reps', repsAt(i)))]),
+    };
+  }
+  if (ex.isPercentageBased && pcts.length && base === 'manual') {
+    return {
+      target: `Pick your weight, ${plural(pcts.length, 'set')}${tail}`,
+      rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]), field(i, 'reps', repsAt(i))), ...extras(i)]),
+    };
+  }
+  const oneRM = ex.isPercentageBased ? get1RM(ex.name, maxes, base) : 0;
+  if (ex.isPercentageBased && pcts.length && oneRM > 0) {
+    const weight = (p) => (p ? calculateWeight(oneRM, p) : '');
+    return {
+      target: `${str(ex.schemeName) || 'Working sets'}, from your max of ${oneRM}${tail}`,
+      rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', weight(pcts[i])), field(i, 'reps', repsAt(i))), ...extras(i, weight)]),
+    };
+  }
+  const n = pcts.length && ex.isPercentageBased ? pcts.length : count;
+  const reps = str(ex.reps) || str(ex.repsPerSet?.[0]);
+  return {
+    target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${tail}`, str(ex.weight) && `weight: ${str(ex.weight)}`]),
+    rows: each(n, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]), field(i, 'reps', repsAt(i)))]),
+  };
+}
+
+function prepareExercise(raw, index, type, ctx) {
+  const ex = normalizeExercise(raw, raw);
+  const strength = STRENGTH.includes(type);
+  let target; let rows = [];
+  if (raw.isUserDefined) {
+    target = str(raw.notes) ? '' : 'Your choice. Write in what you did.';
+    rows = [row('Exercise', field(null, 'custom_name', '')), row('Amount', field(null, 'sets', 'Sets'), field(null, 'reps', 'Reps'))];
+  } else if (ex.sprintDistance) {
+    const n = parseInt(ex.setsCount || ex.sets) || 1;
+    const goal = computeTargetTime(ctx.sprintPBs?.[ex.sprintDistance], ex.targetPct);
+    target = join([`${plural(n, 'sprint')} of ${ex.sprintDistance}`, str(ex.targetPct) && `${str(ex.targetPct).replace('%', '')}% effort`, goal && `goal ${goal}`]);
+    rows = Array.from({ length: n }, (_, i) => row(`Sprint ${i + 1}`, field(i, 'sprintTime', 'Time')));
+  } else if (strength) {
+    ({ target, rows } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[str(raw.name).toLowerCase()]));
+  } else {
+    const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
+    const cardio = ['conditioning', 'cardio', 'movement'].includes(type);
+    target = join([
+      n > 1 && `${n} sets`, str(ex.reps) && `${str(ex.reps)}${/[a-z]/i.test(str(ex.reps)) ? '' : ' reps'}${str(ex.qualifier) ? ` ${str(ex.qualifier)}` : ''}`,
+      unit(ex.duration, ex.durationUnit, cardio ? 'min' : 'sec'), unit(ex.distance, ex.distanceUnit, cardio ? 'mi' : 'yd'),
+      str(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
+      str(ex.calories) && `${str(ex.calories)} cal`,
+    ]);
+    if (cardio) {
+      rows = [ex.duration && row('Time', field(null, 'duration', unit(ex.duration, ex.durationUnit, 'min'))),
+        ex.distance && row('Distance', field(null, 'distance', unit(ex.distance, ex.distanceUnit, 'mi')))].filter(Boolean);
+    } else if (type === 'circuit' && ex.weight) rows = [row('Weight', field(0, 'weight', ex.weight))];
+  }
+  const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
+  const library = ctx.videos?.[str(raw.name).toLowerCase()];
+  return {
+    index, name, target: str(target), rows,
+    notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),
+    video: raw.swappedName ? videoURL(raw.swappedVideo) : (videoURL(ctx.overrides?.[raw.name]) || videoURL(raw.youtube) || videoURL(library)),
+  };
+}
+
+function dayBlocks(input) {
+  const blocks = JSON.parse(JSON.stringify(input.program?.allWorkouts?.[`${input.week}-${input.day}`] || []));
+  applySwaps(blocks, input.swaps || {}, input.week, input.day);
+  return blocks;
+}
+
+// { program, week, day, maxes, swaps, sprintPBs, videos, overrides, last, name } -> screens of plain text
+export function prepare(json) {
+  const input = JSON.parse(json);
+  const first = str(input.name).split(' ')[0] || 'Athlete';
+  return JSON.stringify(dayBlocks(input).map((b, index) => {
+    const type = b.type || 'straight-set';
+    return {
+      index, type,
+      title: getBlockTypeName(type),
+      detail: type === 'circuit' ? join([getCircuitTypeName(b.circuitType), digits(b.rounds) && `${digits(b.rounds)} rounds`, str(b.timeLimit) && unit(b.timeLimit, '', 'min').trim(), str(b.restBetweenRounds) && `rest ${str(b.restBetweenRounds)}`]) : '',
+      text: join([str(b.themeText).replace(/\[name\]/gi, first), str(b.notes)], '\n\n'),
+      video: videoURL(b.video),
+      exercises: (Array.isArray(b.exercises) ? b.exercises : []).map((e, i) => prepareExercise(e, i, type, input)),
+    };
+  }));
+}
+
+// Same input plus { tracking, profile } -> what log-workout.php expects.
+export function log(json) {
+  const input = JSON.parse(json);
+  const program = { ...input.program, blocks: dayBlocks(input) };
+  const trackingData = input.tracking || {};
+  return JSON.stringify({
+    workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes: input.maxes || {}, sprintPBs: input.sprintPBs || {}, isOneOnOne: false }),
+    volume_stats: buildVolumeStats({ program, trackingData, maxes: input.maxes || {}, profile: input.profile || {}, isOneOnOne: false }),
+  });
+}

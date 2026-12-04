@@ -1,9 +1,9 @@
 import React, { useState, useRef } from 'react';
+import { normalizeExercise } from '../../rules/workoutRules';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
 import { getMotivationalMessage } from '../../data/exerciseMotivation';
 import { isFunctional } from './DailyTonnage';
-import { applyExerciseDefaults } from '../../data/exerciseDefaults';
 import { getExerciseList, getExerciseByName } from '../../data/exerciseIndex';
 import { computeTargetTime, SPRINT_DISTANCE_BY_KEY } from '../../utils/sprintTargets';
 
@@ -290,51 +290,7 @@ export default function ExerciseCard({
   // Normalize builder format: sets may be objects [{id, reps, percentage, ...}]
   // Convert to flat percentages/repsPerSet arrays the tracker expects
   // Also apply exercise defaults for any missing fields (safety net)
-  const normalizedEx = (() => {
-    const ex = applyExerciseDefaults({ ...exercise });
-    // Toggling "Enable %" back OFF in the builder leaves the per-set rows
-    // behind, so a 3x15 accessory can still carry one orphaned
-    // {reps: 5, percentage: 75}. Flattening that prescribes 1 set of 5 at 75%
-    // of a 1RM — wrong sets, wrong reps, wrong load. With percentages off,
-    // setsCount/reps is the truth. Only an explicit `false` counts: older
-    // programs leave the flag undefined alongside a genuine percentage array.
-    if (ex.isPercentageBased === false
-        && (parseInt(ex.setsCount) || 0) > 0 && String(ex.reps ?? '').trim() !== '') {
-      ex.sets = parseInt(ex.setsCount);
-    }
-    if (Array.isArray(ex.sets) && ex.sets.length > 0 && typeof ex.sets[0] === 'object') {
-      // Builder format: sets are objects per set. Could be percentage-driven
-      // (1RM-based) or bodyweight/manual-weight (just reps per set). Either
-      // way we flatten into repsPerSet and a numeric sets count so the rest
-      // of the renderer doesn't have to know about the array shape.
-      ex.repsPerSet = ex.sets.map(s => s?.reps);
-      if (ex.sets[0]?.percentage != null) {
-        ex.percentages = ex.sets.map(s => s.percentage);
-        ex.dropPercentages = ex.sets.map(s => s.dropPercentage);
-        ex.dropRepsPerSet = ex.sets.map(s => s.dropReps);
-        ex.stripPercentages = ex.sets.map(s => s.stripPercentage);
-        ex.stripRepsPerSet = ex.sets.map(s => s.stripReps);
-        ex.isPercentageBased = true;
-      }
-      ex.setsCount = ex.sets.length;
-      ex.sets = ex.sets.length;
-    }
-    // A swap with a sets/reps override runs the substituted movement as a plain
-    // sets × reps the client fills in — NOT the original's %1RM scheme (they're
-    // doing a different lift). Drop the percentage/per-set structure so the
-    // non-percentage renderer takes over with the new numbers.
-    if (swappedName && (swappedReps || swappedSets)) {
-      const cnt = parseInt(swappedSets, 10)
-        || (typeof ex.sets === 'number' ? ex.sets : parseInt(ex.setsCount)) || 3;
-      ex.setsCount = cnt;
-      ex.sets = cnt;
-      if (swappedReps) ex.reps = swappedReps;
-      ex.repsPerSet = null;
-      ex.percentages = null;
-      ex.isPercentageBased = false;
-    }
-    return ex;
-  })();
+  const normalizedEx = normalizeExercise(exercise, { swappedName, swappedSets, swappedReps });
   // Use normalizedEx for rendering
   const ex = normalizedEx;
 
