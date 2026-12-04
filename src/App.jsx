@@ -5,6 +5,7 @@ import AccessScreen from './components/access/AccessScreen';
 import KioskPickerScreen from './components/access/KioskPickerScreen';
 import OneOnOnePickerScreen from './components/access/OneOnOnePickerScreen';
 import TabletGate from './components/access/TabletGate';
+import CodeSignIn from './components/access/CodeSignIn';
 import ConsentScreen from './components/consent/ConsentScreen';
 import QuestionnaireScreen from './components/consent/QuestionnaireScreen';
 import ProgramView from './components/program/ProgramView';
@@ -1783,6 +1784,7 @@ export default function App() {
           onOpenPainModal={() => setShowPainModal(true)}
         />
       )}
+      {screen === 'program' && !isKioskStation && !isOneOnOne && <CodeSignIn key={user.email} email={user.email} />}
       {screen === 'program' && graceInfo && (
         <div style={{
           background: 'linear-gradient(135deg, #f59e0b, #d97706)', padding: '10px 16px',

@@ -36,3 +36,20 @@ export function syncChatSession(email, data) {
   } catch { /* localStorage may be unavailable in private/incognito */ }
   return false;
 }
+
+export function saveSession({ token, user }) {
+  try {
+    localStorage.setItem('bsa_token', token);
+    localStorage.setItem('bsa_user', JSON.stringify(user));
+  } catch { /* private mode: they'll be asked again next time */ }
+}
+
+// Signed in by proving they own this email (code or link), and not expired.
+export function isSignedIn(email) {
+  try {
+    if (storedEmail() !== norm(email)) return false;
+    const part = localStorage.getItem('bsa_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const p = JSON.parse(atob(part));
+    return p.verified === true && p.exp * 1000 > Date.now();
+  } catch { return false; }
+}
