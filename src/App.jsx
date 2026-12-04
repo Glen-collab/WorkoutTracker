@@ -12,6 +12,7 @@ import CompletionModal from './components/modals/CompletionModal';
 import CongratulationsModal from './components/modals/CongratulationsModal';
 import SessionRecapModal from './components/modals/SessionRecapModal';
 import { appendScratchpadNote } from './utils/scratchpad';
+import { syncChatSession } from './utils/chatSession';
 import { getExerciseByName, refreshExerciseIndex } from './data/exerciseIndex';
 import { cnsLoadForDay } from './utils/cnsLoadCalc';
 import { computeTargetTime } from './utils/sprintTargets';
@@ -505,19 +506,12 @@ export default function App() {
 
       const result = await api.loadProgram(params);
 
-      // Auto-login the chat: the backend issues a JWT for this email
-      // alongside the program payload so FriendChat skips the email/
-      // magic-link sign-in. Glen's rule — if they signed up for the
-      // program, they're trusted enough to message their coach.
-      if (result?.data?.bsa_token && result?.data?.bsa_user) {
-        try {
-          localStorage.setItem('bsa_token', result.data.bsa_token);
-          localStorage.setItem('bsa_user',  JSON.stringify(result.data.bsa_user));
-          // FriendChat reads localStorage on mount only — same-tab
-          // writes don't fire native 'storage' events, so we dispatch
-          // a custom one for it to rehydrate.
-          window.dispatchEvent(new Event('bsa-auth-changed'));
-        } catch { /* localStorage may be unavailable in private/incognito */ }
+      // Keep a signed-in member's chat session fresh, and drop it when a
+      // different person loads their program on this device.
+      if (syncChatSession(u.email, result?.data)) {
+        // FriendChat reads localStorage on mount only — same-tab writes don't
+        // fire native 'storage' events, so we dispatch one for it to rehydrate.
+        window.dispatchEvent(new Event('bsa-auth-changed'));
       }
 
       if (result.success && result.data && result.data.program) {

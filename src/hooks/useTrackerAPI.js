@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { chatAuthHeader } from '../utils/chatSession';
 
 const API_BASE = 'https://app.bestrongagain.com/api/workout/';
 const MEDIA_API_BASE = 'https://app.bestrongagain.com/api/media/';
@@ -48,7 +49,7 @@ export default function useTrackerAPI() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const apiCall = useCallback(async (endpoint, body, maxRetries = 2) => {
+  const apiCall = useCallback(async (endpoint, body, maxRetries = 2, extraHeaders = {}) => {
     setLoading(true);
     setError(null);
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -57,7 +58,7 @@ export default function useTrackerAPI() {
         const timeout = setTimeout(() => controller.abort(), 15000);
         const response = await fetch(API_BASE + endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...extraHeaders },
           body: JSON.stringify(body),
           signal: controller.signal,
         });
@@ -85,7 +86,7 @@ export default function useTrackerAPI() {
     }
   }, []);
 
-  const loadProgram = useCallback((params) => apiCall('load-program.php', params), [apiCall]);
+  const loadProgram = useCallback((params) => apiCall('load-program.php', params, 2, chatAuthHeader(params.email)), [apiCall]);
   const loadUserOverride = useCallback((params) => apiCall('load-user-override.php', params), [apiCall]);
   const logWorkout = useCallback((params) => apiCall('log-workout.php', params), [apiCall]);
   const submitQuestionnaire = useCallback((params) => apiCall('submit-questionnaire.php', params, 0), [apiCall]);
