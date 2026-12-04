@@ -166,6 +166,10 @@ export default function BlockCard({
 
       {expanded && (
         <div style={s.body}>
+          {isTheme && block.video && (
+            <iframe src={block.video} title="A video from your coach" allow="fullscreen" allowFullScreen
+              style={{ width: '100%', aspectRatio: '16 / 9', border: 'none', borderRadius: '10px', background: '#000', marginBottom: '12px' }} />
+          )}
           {isTheme && block.themeText && (
             <div style={s.themeCard}>{block.themeText.replace(/\[name\]/gi, (userName || 'Athlete').split(' ')[0])}</div>
           )}
