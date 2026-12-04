@@ -8,6 +8,7 @@
 //   ?kiosk=1&coach=<referral_code>&code=<program_code>&week=N&day=M
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { tabletFetch } from '../../utils/coachTablet';
 
 const MEDIA_BASE = 'https://app.bestrongagain.com/api/kiosk/';
 
@@ -97,7 +98,7 @@ export default function KioskPickerScreen({ onPick }) {
     let cancelled = false;
     (async () => {
       try {
-        const r = await fetch(`${MEDIA_BASE}members?coach=${encodeURIComponent(coachCode)}`);
+        const r = await tabletFetch(`${MEDIA_BASE}members?coach=${encodeURIComponent(coachCode)}`);
         const d = await r.json();
         if (cancelled) return;
         if (!r.ok) {

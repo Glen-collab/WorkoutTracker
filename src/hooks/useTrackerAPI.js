@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { chatAuthHeader } from '../utils/chatSession';
+import { tabletHeaders } from '../utils/coachTablet';
 
 const API_BASE = 'https://app.bestrongagain.com/api/workout/';
 const MEDIA_API_BASE = 'https://app.bestrongagain.com/api/media/';
@@ -92,12 +93,12 @@ export default function useTrackerAPI() {
   const submitQuestionnaire = useCallback((params) => apiCall('submit-questionnaire.php', params, 0), [apiCall]);
   const submitCompletion = useCallback((params) => apiCall('submit-completion.php', params), [apiCall]);
   // 1-on-1 only: email the client a session recap + coach notes (coach reviews first).
-  const sendSessionRecap = useCallback((params) => apiCall('send-session-recap.php', params, 1), [apiCall]);
+  const sendSessionRecap = useCallback((params) => apiCall('send-session-recap.php', params, 1, tabletHeaders()), [apiCall]);
   const getWeeklyStats = useCallback((params) => apiCall('get-weekly-stats.php', params), [apiCall]);
   // Bodyweight over time (every logged day that recorded a weight) → 1-on-1 chart.
-  const getBodyweightHistory = useCallback((params) => apiCall('bodyweight-history.php', params), [apiCall]);
+  const getBodyweightHistory = useCallback((params) => apiCall('bodyweight-history.php', params, 2, tabletHeaders()), [apiCall]);
   // 1-on-1: pull already-logged per-day notes so the scratch pad can back-fill.
-  const getSessionNotes = useCallback((params) => apiCall('session-notes.php', params, 1), [apiCall]);
+  const getSessionNotes = useCallback((params) => apiCall('session-notes.php', params, 1, tabletHeaders()), [apiCall]);
   const getTravelWorkouts = useCallback((params) => apiCall('get-travel-workouts.php', params), [apiCall]);
   // Persist in-app edits to 1RM maxes + body stats (single retry — best-effort).
   const updateUserStats = useCallback((params) => apiCall('update-user-stats.php', params, 1), [apiCall]);

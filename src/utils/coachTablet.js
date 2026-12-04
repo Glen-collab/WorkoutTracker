@@ -1,0 +1,34 @@
+// Gym tablets show client names, so a coach signs in once per tablet. What gets
+// saved is a key that only opens these screens, never the coach's own login.
+// Changing the coach's password ends every tablet key.
+
+const API = 'https://app.bestrongagain.com/api';
+const STORE = 'bsa_tablet_key';
+
+export function tabletHeaders() {
+  try {
+    const key = localStorage.getItem(STORE);
+    return key ? { Authorization: `Bearer ${key}` } : {};
+  } catch { return {}; }
+}
+
+// fetch() for the tablet screens. A refusal brings up the sign-in (TabletGate).
+export async function tabletFetch(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...tabletHeaders() } });
+  if (res.status === 401) window.dispatchEvent(new Event('bsa-tablet-signin'));
+  return res;
+}
+
+export async function signInTablet(email, password) {
+  const post = async (path, body, headers = {}) => {
+    const r = await fetch(API + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not sign in. Try again.');
+    return d;
+  };
+  const { token } = await post('/auth/login', { email: email.trim().toLowerCase(), password });
+  const { key } = await post('/kiosk/tablet-key', {}, { Authorization: `Bearer ${token}` });
+  localStorage.setItem(STORE, key);
+}

@@ -10,6 +10,7 @@
 // program. The client never signs in here; their email is the join.
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { tabletFetch } from '../../utils/coachTablet';
 
 const KIOSK_BASE = 'https://app.bestrongagain.com/api/kiosk/';
 
@@ -122,7 +123,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
   const loadFolder = useCallback(async () => {
     if (!coachCode) { setErr('Missing coach code in the link.'); setFolder([]); return; }
     try {
-      const r = await fetch(`${KIOSK_BASE}oneonone-folder?coach=${encodeURIComponent(coachCode)}`);
+      const r = await tabletFetch(`${KIOSK_BASE}oneonone-folder?coach=${encodeURIComponent(coachCode)}`);
       const d = await r.json();
       if (!r.ok) { setErr(d.error || 'Failed to load clients'); setFolder([]); }
       else setFolder(d.clients || []);
@@ -135,7 +136,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
   const removeFromFolder = async (c) => {
     if (!window.confirm(`Remove ${c.name} from your 1-on-1 folder?`)) return;
     try {
-      await fetch(`${KIOSK_BASE}oneonone-folder/remove`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-folder/remove`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email: c.email }),
       });
@@ -149,7 +150,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
   // ⚙ Program on the individual row if a group had moved them onto a shared code).
   const ungroupEmails = async (emails) => {
     try {
-      await fetch(`${KIOSK_BASE}oneonone-group`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-group`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, group_name: '', emails }),
       });
@@ -163,7 +164,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
   const ensureAllClients = useCallback(async () => {
     if (allClients !== null) return;
     try {
-      const r = await fetch(`${KIOSK_BASE}coach-clients?coach=${encodeURIComponent(coachCode)}`);
+      const r = await tabletFetch(`${KIOSK_BASE}coach-clients?coach=${encodeURIComponent(coachCode)}`);
       const d = await r.json();
       setAllClients(r.ok ? (d.clients || []) : []);
     } catch { setAllClients([]); }
@@ -207,7 +208,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
     setPendingPin(null);
     if (keep) {
       try {
-        await fetch(`${KIOSK_BASE}oneonone-folder/add`, {
+        await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: c.access_code }),
         });
@@ -224,7 +225,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
     const name = (window.prompt('Name this group (e.g. "Tue 6am"):') || '').trim();
     if (!name) return;
     try {
-      await fetch(`${KIOSK_BASE}oneonone-group`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-group`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, group_name: name, emails }),
       });
@@ -236,7 +237,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
   const ensurePrograms = useCallback(async () => {
     if (programs !== null) return;
     try {
-      const r = await fetch(`${KIOSK_BASE}coach-programs?coach=${encodeURIComponent(coachCode)}`);
+      const r = await tabletFetch(`${KIOSK_BASE}coach-programs?coach=${encodeURIComponent(coachCode)}`);
       const d = await r.json();
       setPrograms(r.ok ? (d.programs || []) : []);
     } catch { setPrograms([]); }
@@ -257,7 +258,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
     const c = switchClient;
     // Re-pin with the new access_code (upserts on coach+email → swaps program).
     try {
-      await fetch(`${KIOSK_BASE}oneonone-folder/add`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: switchProgram }),
       });
@@ -299,7 +300,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
     // Persist: put the WHOLE group on this program so it sticks like an
     // individual (every member is on it; loads directly next time).
     try {
-      await fetch(`${KIOSK_BASE}oneonone-group/set-program`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-group/set-program`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, group_name: name, access_code: code }),
       });
@@ -308,7 +309,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
     // individual client gets when paired. So group folks aren't second-class.
     members.forEach((m) => {
       if (!m.email) return;
-      fetch(`${KIOSK_BASE}invite-client`, {
+      tabletFetch(`${KIOSK_BASE}invite-client`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email: m.email, name: m.name }),
       }).catch(() => {});
@@ -334,13 +335,13 @@ export default function OneOnOnePickerScreen({ onPick }) {
     // their personalized program after (then group them / assign via ⚙ Program).
     // New 1-on-1 clients auto-pin to the folder; access_code may be empty.
     try {
-      await fetch(`${KIOSK_BASE}oneonone-folder/add`, {
+      await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email, name, access_code: newProgram || null }),
       });
     } catch { /* best-effort */ }
     if (sendInvite) {
-      fetch(`${KIOSK_BASE}invite-client`, {
+      tabletFetch(`${KIOSK_BASE}invite-client`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email, name }),
       }).catch(() => {});
