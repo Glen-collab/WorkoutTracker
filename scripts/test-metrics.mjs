@@ -87,4 +87,17 @@ const same = full(S, pct, set('205', '3'));
 const old = JSON.parse(c.B.history(JSON.stringify({ workout_data: same.workout_data, maxes, body_weight: 180 })));
 check('an old log works out the same', old.metrics.lifted, same.volume_stats.metrics.lifted);
 check('old plank log with the wrong unit', JSON.parse(c.B.history(JSON.stringify({ workout_data: full(S, { name: 'Plank', setsCount: 3, duration: '30' }).workout_data }))).metrics.hold_sec, 90);
+// Swaps last to the end of the 4 weeks they were made in.
+const swapped = (week, swap) => JSON.parse(c.B.prepare(JSON.stringify({ program: { allWorkouts: { [`${week}-1`]: [{ type: S, exercises: [{ name: 'Back Squat', setsCount: 3, reps: '5' }] }] } },
+  week, day: 1, swaps: { 'back squat': { name: 'Leg Press', ...swap } } })))[0].exercises[0].name === 'Leg Press' ? 1 : 0;
+check('swap made week 3 shows in week 3', swapped(3, { fromW: 3, fromD: 1 }), 1);
+check('and week 4', swapped(4, { fromW: 3, fromD: 1 }), 1);
+check('but not week 5: the new block is back', swapped(5, { fromW: 3, fromD: 1 }), 0);
+check('nor before it was made', swapped(2, { fromW: 3, fromD: 1 }), 0);
+check('a swap in week 5 lasts to week 8', swapped(8, { fromW: 5 }), 1);
+check('an old swap with no start still applies', swapped(9, {}), 1);
+check('swap made week 3 ends week 4', Number(c.B.swapEnds('{"week":3}')), 4);
+c.B.setExercises(JSON.stringify({ list: [{ name: 'Back Squat', category: 'legs', movement: ['Squat'] }, { name: 'Goblet Squat', category: 'legs', movement: ['Squat'] }, { name: 'Bench Press', category: 'chest', movement: ['Push'] }] }));
+check('a squat is offered squats', JSON.parse(c.B.choices('{"name":"Back Squat","query":""}')).results.map((e) => e.name).join() === 'Goblet Squat' ? 1 : 0, 1);
+check('search finds anything', JSON.parse(c.B.choices('{"name":"Back Squat","query":"bench"}')).results.length, 1);
 console.log(`${bad} failed`); process.exit(bad ? 1 : 0);

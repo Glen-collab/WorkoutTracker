@@ -6,6 +6,7 @@ import { computeTargetTime } from '../utils/sprintTargets';
 import { dumbbells } from './exerciseFacts';
 import { defaultUnits, metricsFromLog, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
+import { swapChoices, swapLastWeek } from './swaps';
 
 const STRENGTH = ['straight-set', 'superset', 'triset'];
 const str = (v) => (v == null || v === false ? '' : String(v).trim());
@@ -119,6 +120,8 @@ function prepareExercise(raw, index, type, ctx) {
   const library = ctx.videos?.[str(raw.name).toLowerCase()];
   return {
     index, name, target: str(target), rows, each: dumbbells({ ...ex, name }) === 2,
+    // What the coach wrote, when the client has swapped it for something else.
+    from: raw.swappedName ? str(raw.name) : '', prescribed: str(raw.name),
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),
     video: raw.swappedName ? videoURL(raw.swappedVideo) : (videoURL(ctx.overrides?.[raw.name]) || videoURL(raw.youtube) || videoURL(library)),
   };
@@ -165,3 +168,14 @@ export function log(json) {
 }
 
 export const history = (json) => JSON.stringify(metricsFromLog(JSON.parse(json)));
+
+// Swaps. The app hands over the exercise list once, then asks with what's typed.
+let exercises = [];
+export function setExercises(json) { exercises = JSON.parse(json).list || []; return String(exercises.length); }
+export function choices(json) {
+  const { name, query } = JSON.parse(json);
+  const { heading, results } = swapChoices(exercises, name, query);
+  return JSON.stringify({ heading, results: results.slice(0, 60).map((e) => ({ name: e.name, equipment: str(e.equipment?.[0]), video: str(e.video) })) });
+}
+// { week } -> the last week a swap made now lasts.
+export const swapEnds = (json) => String(swapLastWeek(JSON.parse(json).week));

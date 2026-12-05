@@ -4,6 +4,7 @@
 
 import { applyExerciseDefaults } from '../data/exerciseDefaults';
 import { computeTargetTime } from '../utils/sprintTargets';
+import { swapApplies } from './swaps';
 
 // Builder format -> the flat shape everything else reads.
 export function normalizeExercise(exercise, { swappedName, swappedSets, swappedReps } = {}) {
@@ -54,25 +55,16 @@ export function normalizeExercise(exercise, { swappedName, swappedSets, swappedR
 
 // Stamp the athlete's saved substitutions onto a day's exercises.
 export function applySwaps(blocks, swaps, week, day) {
-  const lw = parseInt(week) || 1;
-  const ld = parseInt(day) || 1;
-  const applies = (s) => {
-    const fw = parseInt(s.fromW);
-    if (!fw) return true;
-    const fd = parseInt(s.fromD) || 1;
-    return lw > fw || (lw === fw && ld >= fd);
-  };
-  if (Object.keys(swaps).length && Array.isArray(blocks)) {
-    for (const block of blocks) {
-      if (!Array.isArray(block?.exercises)) continue;
-      for (const ex of block.exercises) {
-        const s = ex?.name ? swaps[ex.name.toLowerCase()] : null;
-        if (s && s.name && applies(s)) {
-          ex.swappedName = s.name;
-          if (s.video) ex.swappedVideo = s.video;
-          if (s.sets) ex.swappedSets = String(s.sets);
-          if (s.reps) ex.swappedReps = String(s.reps);
-        }
+  if (!swaps || !Object.keys(swaps).length || !Array.isArray(blocks)) return;
+  for (const block of blocks) {
+    if (!Array.isArray(block?.exercises)) continue;
+    for (const ex of block.exercises) {
+      const s = ex?.name ? swaps[ex.name.toLowerCase()] : null;
+      if (s && s.name && swapApplies(s, week, day)) {
+        ex.swappedName = s.name;
+        if (s.video) ex.swappedVideo = s.video;
+        if (s.sets) ex.swappedSets = String(s.sets);
+        if (s.reps) ex.swappedReps = String(s.reps);
       }
     }
   }

@@ -17,6 +17,7 @@ import { appendScratchpadNote } from './utils/scratchpad';
 import { syncChatSession } from './utils/chatSession';
 import { workoutStats } from './rules/metrics';
 import { applySwaps, buildWorkoutData } from './rules/workoutRules';
+import { swapLastWeek } from './rules/swaps';
 import { getExerciseByName, refreshExerciseIndex } from './data/exerciseIndex';
 import { stepVisibleDay, getVisibleDays } from './utils/visibleDays';
 import WeeklySummaryModal from './components/modals/WeeklySummaryModal';
@@ -418,7 +419,9 @@ export default function App() {
     let stamped = null;
     if (swap) {
       const prevSwap = exerciseSwapsRef.current?.[key];
-      const keep = prevSwap && prevSwap.name === swap.name && prevSwap.fromW;
+      // ...unless that swap's 4 weeks are over: then it starts again from today.
+      const keep = prevSwap && prevSwap.name === swap.name && prevSwap.fromW
+        && swapLastWeek(prevSwap.fromW) >= (currentWeekRef.current || 1);
       stamped = {
         ...swap,
         fromW: keep ? prevSwap.fromW : (currentWeekRef.current || 1),
@@ -577,7 +580,7 @@ export default function App() {
           if (swaps && typeof swaps === 'object') {
             // Apply a swap only from the day it was made FORWARD. The loaded
             // day is what the backend resolved (userPosition.currentWeek/Day).
-            // Legacy swaps with no fromW apply everywhere (from the start).
+            // It lasts to the end of that 4-week block. Legacy swaps with no fromW apply everywhere.
             applySwaps(prog.blocks, swaps, result.data.userPosition?.currentWeek, result.data.userPosition?.currentDay);
             setExerciseSwaps(swaps);
           }

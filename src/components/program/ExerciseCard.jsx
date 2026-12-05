@@ -6,6 +6,7 @@ import { getMotivationalMessage } from '../../data/exerciseMotivation';
 import { isFunctional } from './DailyTonnage';
 import { dumbbells } from '../../rules/exerciseFacts';
 import { getExerciseList, getExerciseByName } from '../../data/exerciseIndex';
+import { swapChoices } from '../../rules/swaps';
 import { computeTargetTime, SPRINT_DISTANCE_BY_KEY } from '../../utils/sprintTargets';
 
 // name -> exercise-index entry (see data/exerciseIndex.js) lets a strength
@@ -1159,40 +1160,9 @@ export default function ExerciseCard({
   // rower for a bike is a better answer there than a library search.
   const renderSwap = () => {
     if (inputLocked) return null;
-    const cur = getExerciseByName(ex.name);
-    const all = getExerciseList();
-    const cat = cur?.category;
-    const mvs = cur?.movement || [];
-    // Match on the most SPECIFIC movement tag first. Core exercises are tagged
-    // broad-to-narrow (['Core','Obliques']), so keying off movement[0] handed a
-    // side plank all 178 core moves — technically correct, useless to choose
-    // from. The narrow tag gives oblique work for oblique work. Widen back to
-    // the broad tag only if the specific one is too thin to be worth showing.
-    const narrow = mvs.length > 1 ? mvs[mvs.length - 1] : mvs[0];
-    const broad = mvs[0];
+    const cat = getExerciseByName(ex.name)?.category;
     const q = swapSearch.trim().toLowerCase();
-
-    const sameCat = (e) => e.category === cat && e.name !== ex.name;
-    const byTag = (tag) => all.filter(e => sameCat(e) && (!tag || (e.movement || []).includes(tag)));
-
-    let results = [];
-    if (q) {
-      results = all.filter(e => e.name.toLowerCase().includes(q) && e.name !== ex.name).slice(0, 40);
-    } else if (cat) {
-      if (mvs.length) {
-        results = byTag(narrow);
-        if (results.length < 5 && broad !== narrow) results = byTag(broad);
-      } else if (cur?.sub) {
-        // No movement tags — warm-ups and cool-downs are the whole of this
-        // case. Their subcategory IS the pattern: a butt kick is a sprint
-        // drill, a foam roll is myofascial, and offering one in place of the
-        // other is useless. Narrow to the same family, widen only if thin.
-        results = all.filter((e) => sameCat(e) && e.sub === cur.sub);
-        if (results.length < 5) results = all.filter(sameCat);
-      } else {
-        results = all.filter(sameCat);
-      }
-    }
+    const { results } = swapChoices(getExerciseList(), ex.name, q);
     const capped = (!q && !showAllCat) ? results.slice(0, 10) : results;
     // "same muscle" read wrong once this covered mobility and movement drills.
     const heading = q ? 'Matches' : (cat ? 'Similar exercises' : 'Search for an exercise');
