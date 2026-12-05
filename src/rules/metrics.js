@@ -118,13 +118,18 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
         const total = convert(got(null, field), unit);
         if (total) return total;
         const each = every((i) => convert(got(i, field), unit));
-        return each.some(Boolean) ? each.reduce((a, b) => a + b, 0) : convert(ex[field], unit) * count;
+        if (each.some(Boolean)) return each.reduce((a, b) => a + b, 0);
+        const planned = convert(ex[field], unit);
+        // "20 sets of 15 min" on a bike was meant as one ride.
+        return field === 'duration' && count > 1 && planned * count > 3 * 3600 ? planned : planned * count;
       };
       const seconds = amount('duration', toSeconds, ex.durationUnit || units.time);
       let far = amount('distance', toMeters, ex.distanceUnit || units.distance);
       const times = every((i) => num(got(i, 'sprintTime')) && toSeconds(got(i, 'sprintTime'), 'sec'));
       if (ex.sprintDistance) far = toMeters(ex.sprintDistance, 'yd') * (times.filter(Boolean).length || count);
       if (EASY.includes(type)) { easy += 1; return; } // counts as done, not as work
+      // 31 miles in 27 minutes is a typo, and there's no telling which number is right.
+      if (seconds && distanceKind(name, type) === 'run' && far / (seconds / 60) > 450) far = 0;
       const kind = ex.sprintDistance ? 'sprint' : distanceKind(name, type);
       const machine = num(ex.calories) || (/cal/i.test(str(ex.reps)) ? num(ex.reps) : 0);
       add(meters, kind, far);
@@ -141,6 +146,15 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const pcts = ex.isPercentageBased && !swapped && Array.isArray(ex.percentages) ? ex.percentages : [];
       const oneRM = pcts.length && !['bodyweight', 'manual'].includes(ex.baseMax) ? get1RM(ex.name, maxes, ex.baseMax) : 0;
       const list = str(ex.reps).split(',');
+      // Clients often type their own weight on crunches and step-ups. That isn't a load;
+      // body weight counts only by the coach's percent. A bar or machine can weigh that much.
+      const gear = (Array.isArray(ex.equipment) ? ex.equipment : []).join();
+      const bodyMove = (core || ex.baseMax === 'bodyweight') && !/weighted/i.test(name);
+      const load = (v) => {
+        const w = pounds(v);
+        if (/barbell|machine|cable|smith|landmine|sled/i.test(gear) || w < 100) return w;
+        return bodyMove || (gear && bodyWeight && Math.abs(w - bodyWeight) <= bodyWeight * 0.1) ? 0 : w;
+      };
       const share = swapped ? 0 : num(ex.bodyweightPct);
       if (share && !bodyWeight) missingWeight = true;
       const heavySets = [];
@@ -150,13 +164,17 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
         t.body += bodyWeight * (share / 100) * reps * sides;
       };
       every((i) => {
-        const typedReps = num(got(i, 'reps')) || num(got(null, 'reps'));
+        let typedReps = num(got(i, 'reps')) || num(got(null, 'reps'));
+        // "185 x 155" is a weight in the reps box. Use the reps the coach wrote.
+        if (typedReps >= 100 && pounds(got(i, 'weight')) >= 20) typedReps = 0;
         const reps = typedReps || (/cal/i.test(str(ex.reps)) ? 0 : num(ex.repsPerSet?.[i]) || num(list.length > 1 ? list[i] : ex.reps));
         // A hold with "10 reps" left on it by the builder is a hold, unless they typed a weight and reps.
         if (!reps || ((seconds || far) && !(typedReps && pounds(got(i, 'weight'))))) return;
         if (core) t.core += reps * sides;
-        const typed = pounds(got(i, 'weight')) || pounds(got(null, 'weight')) || (type === 'circuit' ? pounds(got(0, 'weight')) : 0);
-        const weight = typed || (oneRM && pcts[i] ? calculateWeight(oneRM, pcts[i]) : 0) || (swapped ? 0 : pounds(ex.weight));
+        const typed = load(got(i, 'weight')) || load(got(null, 'weight')) || (type === 'circuit' ? load(got(0, 'weight')) : 0);
+        // "BW" or "blue band" is an answer too: don't put the coach's weight back.
+        const said = got(i, 'weight') && !typed;
+        const weight = typed || (said ? 0 : load(oneRM && pcts[i] ? calculateWeight(oneRM, pcts[i]) : 0) || (swapped ? 0 : load(ex.weight)));
         t.reps += reps * sides;
         lift(weight, reps);
         const max = oneRM || get1RM(name, maxes);
@@ -216,10 +234,13 @@ export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWei
   const blocks = list.map((b, bi) => {
     const type = b.type || 'straight-set'; const units = defaultUnits(type);
     return { type, rounds: b.rounds, exercises: (b.exercises || []).map((e, ei) => {
-      if (e.completed || all) tracking[`complete-${bi}-${ei}`] = true;
+      const weights = Array.isArray(e.weights) ? e.weights : []; const reps = e.actualReps;
+      // The oldest logs have no check marks: a weight means it was done.
+      if ((e.completed ?? weights.some((v) => str(v))) || all) tracking[`complete-${bi}-${ei}`] = true;
       const put = (k, v) => { if (str(v)) tracking[`${bi}-${ei}-${k}`] = v; };
-      (e.weights || []).forEach((v, i) => put(`${i}-weight`, v || e.prescribedWeights?.[i]));
-      (e.actualReps || []).forEach((v, i) => put(`${i}-reps`, v));
+      weights.forEach((v, i) => put(`${i}-weight`, v || e.prescribedWeights?.[i]));
+      if (Array.isArray(reps)) reps.forEach((v, i) => put(`${i}-reps`, v));
+      else if (/^\d+(-\d+)?$/.test(str(reps))) put('null-reps', reps); // one number for every set
       Object.entries(e.extraRows || {}).forEach(([k, v]) => put(k, v));
       (e.sprintTimes || []).forEach((v, i) => put(`${i}-sprintTime`, v));
       for (const [f, per, total] of [['duration', e.durations, e.actualDuration], ['distance', e.distances, e.actualDistance]]) {

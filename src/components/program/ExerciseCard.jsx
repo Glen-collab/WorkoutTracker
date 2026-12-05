@@ -4,6 +4,7 @@ import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
 import { getMotivationalMessage } from '../../data/exerciseMotivation';
 import { isFunctional } from './DailyTonnage';
+import { dumbbells } from '../../rules/exerciseFacts';
 import { getExerciseList, getExerciseByName } from '../../data/exerciseIndex';
 import { computeTargetTime, SPRINT_DISTANCE_BY_KEY } from '../../utils/sprintTargets';
 
@@ -667,7 +668,7 @@ export default function ExerciseCard({
                   <input
                     type="text"
                     inputMode="text"
-                    placeholder={isMachineExercise ? "Weight / lbs (or BW)" : "Weight (lbs) or BW"}
+                    placeholder={dumbbells(ex) === 2 ? "One dumbbell (lbs)" : isMachineExercise ? "Weight / lbs (or BW)" : "Weight (lbs) or BW"}
                     value={getTrack(si, 'weight')}
                     onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
                     style={{ ...s.condInput, flex: 1, marginBottom: 0, ...lockStyle }}

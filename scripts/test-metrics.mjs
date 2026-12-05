@@ -68,6 +68,15 @@ check('plank crunches', run(S, { name: 'Plank', setsCount: 3, duration: '60' }).
 const a = (f) => fs.readFileSync(f, 'utf8');
 const twin = path.join(os.homedir(), 'workoutbuilder/src/utils/exerciseFacts.js');
 if (fs.existsSync(twin)) check('same exercise facts in the builder', a('src/rules/exerciseFacts.js') === a(twin) ? 1 : 0, 1);
+check('a weight typed in the reps box', run(S, { name: 'Incline Barbell Bench Press', setsCount: 3, reps: '8' }, set('185', '155')).lifted, 185 * 24);
+check('100 push-ups is still 100', run(S, { name: 'Push-Ups', setsCount: 1, reps: '100' }, { '0-reps': '100' }).reps, 100);
+check('own weight typed on crunches', run(S, { name: 'Bench Crunch', setsCount: 3, reps: '15' }, set('180', '15')).lifted, 0);
+check('close to own weight, no weight on file', run(S, { name: 'Bench Crunch', setsCount: 3, reps: '15' }, set('178', '15'), { profile: {} }).lifted, 0);
+check('150 on cable crunches counts', run(S, { name: 'Cable Crunch', equipment: ['Cable'], setsCount: 1, reps: '10' }, { '0-weight': '150', '0-reps': '10' }).lifted, 1500);
+check('"BW" typed over a planned weight', run(S, { name: 'Alternating V Ups', setsCount: 3, reps: '20', weight: '215' }, set('BW', '20')).lifted, 0);
+check('20 sets of 15 min is one ride', run('cardio', { name: 'Stationary Bike', setsCount: 20, duration: '15', durationUnit: 'min' }).cardio_sec, 900);
+check('31 miles in 27:30 is a typo', run('cardio', { name: 'Long Run', distance: '6', distanceUnit: 'mi' }, { 'null-duration': '27:30', 'null-distance': '31' }).meters.run || 0, 0);
+check('bench pressing your own weight counts', run(S, { name: 'Bench Press', equipment: ['Barbell'], setsCount: 3, reps: '5' }, set('180', '5')).lifted, 2700);
 const four = { name: 'Trap Bar Deadlift', setsCount: '3', isPercentageBased: true, baseMax: 'deadlift', sets: [65, 70, 75, 80].map((p) => ({ percentage: p, reps: 8 })) };
 check('the 4th set is saved when setsCount says 3', Number(full(S, four, { '3-weight': '300', '3-reps': '8' }).workout_data.blocks[0].exercises[0].weights[3]), 300);
 check('drop set weight is saved', Number(full(S, { ...four, qualifier: 'drop set' }, { '0-drop-weight': '95' }).workout_data.blocks[0].exercises[0].extraRows['0-drop-weight']), 95);
