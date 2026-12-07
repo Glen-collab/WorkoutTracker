@@ -562,6 +562,21 @@ export default function ExerciseCard({
               />
             </div>
           ))}
+          {/* A set distance (row 300 m) inside a superset: the time is what improves (Glen, 2026-12-07). */}
+          {!showWeight && ex.distance && !ex.duration && Array.from({ length: tSets }).map((_, si) => (
+            <div key={`t${si}`}>
+              <div style={s.setLabel}>Set {si + 1} — time</div>
+              <input
+                type="text"
+                placeholder="Time, like 1:19"
+                value={getTrack(si, 'duration')}
+                onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
+                onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
+                style={{ ...s.condInput, marginBottom: '6px', ...lockStyle }}
+                readOnly={inputLocked}
+              />
+            </div>
+          ))}
           {renderMarkButton()}
           {renderRecSection()}
         </>
