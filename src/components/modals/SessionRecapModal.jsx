@@ -148,6 +148,12 @@ export default function SessionRecapModal({
         </div>
 
         <div style={s.body}>
+          {(() => {
+            // Shown as it will read in the client's email (Glen, 2026-12-07).
+            const e = parseInt(trackingData?.['session-end-null-effort']); const m = parseInt(trackingData?.['session-end-null-minutes']);
+            const line = [e >= 1 && e <= 10 && `How hard: ${e} of 10`, m >= 1 && m <= 600 && `${m} minutes`].filter(Boolean).join(' · ');
+            return line ? <div style={{ ...s.sectionLabel, marginBottom: 10 }}>{line}</div> : null;
+          })()}
           {isGroup && (
             <div style={s.groupNote}>
               👥 Each of the {groupMembers.length} gets the <b>shared note + group photo</b> below <b>plus only their own</b> private note and photos — nobody sees anyone else's.

@@ -1761,6 +1761,9 @@ export default function App() {
                   day: currentDay,
                   items,
                   coach_notes: body,
+                  // "How hard: 8 of 10 · 60 minutes" in the client's email (Glen, 2026-12-07).
+                  effort: trackingData?.['session-end-null-effort'] || '',
+                  minutes: trackingData?.['session-end-null-minutes'] || '',
                   photos: personalPhotos,
                   group_photos: sharedPhotos,
                   coach: coachParam,
