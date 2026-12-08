@@ -170,8 +170,14 @@ function prepareExercise(raw, index, type, ctx) {
       // The unit is the label, so it's still there while they type.
       const label = { sec: 'Seconds', min: 'Minutes', hr: 'Hours', m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
       const all = (v) => (/^[\d.]+$/.test(str(v)) ? String(v * Math.max(n, 1)) : str(v));
-      rows = [row(label[ex.durationUnit || units.time] || 'Time', field(null, 'duration', all(ex.duration))),
-        row(label[ex.distanceUnit || units.distance] || 'Distance', field(null, 'distance', all(ex.distance)))];
+      const time = row(label[ex.durationUnit || units.time] || 'Time', field(null, 'duration', all(ex.duration)));
+      const far = row(label[ex.distanceUnit || units.distance] || 'Distance', field(null, 'distance', all(ex.distance)));
+      // Movement holds stretches and mobility as often as sprints (Glen, 2026-12-08: "Meters
+      // shouldn't be on there" for Cat-Cow, 5 reps). There, only what the coach wrote gets a box;
+      // reps alone is just a check-off. Nothing written at all keeps both, like conditioning.
+      const hasTime = /\d/.test(str(ex.duration)), hasFar = /\d/.test(str(ex.distance));
+      if (type === 'movement' && (hasTime || hasFar || str(ex.reps))) rows = [hasTime && time, hasFar && far].filter(Boolean);
+      else rows = [time, far];
     } else if (type === 'circuit' && ex.weight) rows = [row('Weight', field(0, 'weight', isBodyWeight(ex.weight) ? 'Body weight' : ex.weight))];
   }
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
