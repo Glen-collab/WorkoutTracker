@@ -104,11 +104,13 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
         const prescribedWeights = [];
         const durations = [];   // per-set duration (timed/loaded work)
         const distances = [];   // per-set distance (carries)
+        const calorieSets = []; // per-set calories (a bike for 10 minutes, Glen 2026-12-08)
         for (let si = 0; si < setsCount; si++) {
           const trackedWeight = trackingData[`${blockIndex}-${exIndex}-${si}-weight`];
           const trackedReps = trackingData[`${blockIndex}-${exIndex}-${si}-reps`];
           durations.push(trackingData[`${blockIndex}-${exIndex}-${si}-duration`] || '');
           distances.push(trackingData[`${blockIndex}-${exIndex}-${si}-distance`] || '');
+          calorieSets.push(trackingData[`${blockIndex}-${exIndex}-${si}-calories`] || '');
           // Fall back to preset weight from sets array
           const presetWeight = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].weight || '') : '';
           const presetReps = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].reps || '') : '';
@@ -187,6 +189,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           bodyweightPct: ex.bodyweightPct || '',
           dumbbells: ex.dumbbells || '',
           calories: ex.calories || '',
+          calorieSets,
           qualifier: ex.qualifier || '',
           notes: ex.notes || '',
           clientNote: trackingData[`${blockIndex}-${exIndex}-null-note`] || '',

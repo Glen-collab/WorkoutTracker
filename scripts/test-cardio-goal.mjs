@@ -1,0 +1,25 @@
+// Cardio goal boxes (Glen, 2026-12-08). Run: npx esbuild scripts/test-cardio-goal.mjs --bundle --platform=node --format=esm --outfile=/tmp/c.mjs && node /tmp/c.mjs
+import { prepare } from '../src/rules/app.js';
+let bad = 0; const check = (l, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + l); bad += ok ? 0 : 1; };
+const day = (type, ex) => JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type, exercises: [ex] }] } }, week: 1, day: 1, maxes: {} })));
+const boxes = (b) => b?.[0]?.exercises?.[0]?.rows?.map((r) => `${r.label}:${r.fields.map((f) => f.name).join('+')}`) ?? b;
+const target = (b) => b?.[0]?.exercises?.[0]?.target;
+let b = day('conditioning', { name: 'Assault Bike', calories: '5', setsCount: '3' });
+check('3 x 5 cal: a time box per set', JSON.stringify(boxes(b)) === '["Set 1:duration","Set 2:duration","Set 3:duration"]');
+b = day('conditioning', { name: 'Assault Bike', duration: '10', durationUnit: 'min', setsCount: '1' });
+check('10 min on a bike: calories', JSON.stringify(boxes(b)) === '["Result:calories"]');
+b = day('conditioning', { name: 'Rowing Machine', duration: '10', durationUnit: 'min', distanceUnit: 'm' });
+check('10 min on a rower: meters', JSON.stringify(boxes(b)) === '["Result:distance"]' && b[0].exercises[0].rows[0].fields[0].hint === 'Meters');
+b = day('conditioning', { name: 'Rowing Machine', distance: '500', distanceUnit: 'm', setsCount: '4' });
+check('4 x 500 m row: a time per set', boxes(b).length === 4 && boxes(b)[0] === 'Set 1:duration');
+b = day('conditioning', { name: 'Assault Bike' });
+check('nothing filled in: the old time and distance boxes', JSON.stringify(boxes(b).map((x) => x.split(':')[1])) === '["duration","distance"]');
+b = day('superset', { name: 'Assault Bike', calories: '10', sets: 3 });
+check('in a superset too: 3 sets of 10 cal, time each', target(b) === '3 sets of 10 cal' && boxes(b).length === 3 && boxes(b)[0] === 'Set 1:duration');
+b = day('superset', { name: 'Disk Crunch', reps: '25', sets: 3, weight: 'BW' });
+check('Crunch is not a run', !boxes(b).some((x) => x.includes('duration') || x.includes('calories')));
+b = day('superset', { name: 'Single Arm DB Row', reps: '10', sets: 3 });
+check('a DB Row is a lift', boxes(b)[0].includes('reps'));
+b = day('superset', { name: 'Plank', duration: '30', sets: 3 });
+check('a plank keeps its old boxes', !boxes(b).some((x) => x.includes('calories') || x.includes('distance')));
+console.log(bad + ' failed');

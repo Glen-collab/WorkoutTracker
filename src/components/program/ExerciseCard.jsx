@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
+import { cardioGoalFor } from '../../rules/app';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
 import { getMotivationalMessage } from '../../data/exerciseMotivation';
@@ -295,6 +296,32 @@ export default function ExerciseCard({
   const normalizedEx = normalizeExercise(exercise, { swappedName, swappedSets, swappedReps });
   // Use normalizedEx for rendering
   const ex = normalizedEx;
+  // Cardio with a goal: 3 x 5 cal -> a time per set; 10 min on a bike -> calories (Glen, 2026-12-08).
+  // The same rule the app uses, from what the trainer wrote (not the library's defaults).
+  const goalCount = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(exercise?.setsCount) || parseInt(ex.setsCount) || 1);
+  const cardioGoal = exercise ? cardioGoalFor(exercise, ex, goalCount, ['straight-set', 'superset', 'triset'].includes(blockType)) : null;
+  const renderGoalSets = () => (
+    <div style={{ marginBottom: '10px' }}>
+      {cardioGoal.rows.map((r) => {
+        const f = r.fields[0];
+        const si = parseInt(f.key, 10);
+        return (
+          <div key={f.key}>
+            <div style={s.setLabel}>{r.label} — {f.hint.toLowerCase()}</div>
+            <input
+              type="text"
+              inputMode={f.name === 'duration' ? 'text' : 'decimal'}
+              placeholder={f.name === 'duration' ? 'Time, like 0:45' : f.hint}
+              value={getTrack(si, f.name)}
+              onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, f.name, e.target.value)}
+              style={{ ...s.condInput, marginBottom: '6px', ...lockStyle }}
+              readOnly={inputLocked}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
 
   // Check if exercise has drop/strip sets
   const isDropSet = exercise.qualifier === 'drop set';
@@ -525,6 +552,14 @@ export default function ExerciseCard({
     // input box). The only thing actually logged is weight (when loaded) per
     // set — and a bodyweight hold just needs Mark Complete. No reps box, and no
     // redundant renderExtraFields duration box.
+    if (cardioGoal) {
+      return (
+        <>
+          <div style={{ ...s.targetText, fontWeight: '700' }}>{goalCount} Set{goalCount > 1 ? 's' : ''} of {cardioGoal.what}</div>
+          {renderGoalSets()}
+        </>
+      );
+    }
     const isTimed = !ex.isPercentageBased && (ex.duration || ex.distance);
     if (isTimed) {
       // setsCount-first so an empty sets[] doesn't render "0 Set".
@@ -1392,7 +1427,7 @@ export default function ExerciseCard({
             {ex.description}
           </div>
         )}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+        {cardioGoal ? renderGoalSets() : <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
           <input
             type="text"
             placeholder={`Duration (${dUnit})`}
@@ -1409,7 +1444,7 @@ export default function ExerciseCard({
             style={{ ...s.condInput, flex: 1, marginBottom: 0, ...lockStyle }}
             readOnly={inputLocked}
           />
-        </div>
+        </div>}
         {renderMarkButton()}
       </>
     );
@@ -1525,7 +1560,8 @@ export default function ExerciseCard({
           </div>
         )}
         {/* Editable inputs for conditioning: duration, distance, weight */}
-        {(hasCardioFields || ex.weight) && (
+        {cardioGoal && renderGoalSets()}
+        {!cardioGoal && (hasCardioFields || ex.weight) && (
           <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
             {(ex.duration || hasCardioFields) && (
               <input

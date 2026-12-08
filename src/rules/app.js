@@ -25,6 +25,35 @@ function videoURL(v) {
   return s.includes('://') ? s : `https://iframe.videodelivery.net/${s}`;
 }
 
+// Cardio with a goal (Glen, 2026-12-08): whatever the trainer filled in is the goal, and each set's
+// box asks for the other thing. 3 x 5 cal or 3 x 300 m -> the time; 10 min -> the calories (bike,
+// ski) or the distance (row, run). Nothing filled in -> null, and the old boxes stay.
+// Whole words, machines only: "Crunch" has "run" in it and "DB Row" is a lift.
+const CALORIE_MACHINE = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*)\b/i;
+const CARDIO_NAME = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*|rower|rowing|erg|run|running|treadmill|jog\w*|swim\w*|elliptical|stair ?(climber|master|mill))\b/i;
+const DISTANCE_LABEL = { m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
+// raw: what the trainer wrote. The library's defaults fill in numbers nobody prescribed.
+function cardioGoal(ex, n, name, raw) {
+  const cal = str(raw.calories); const dur = str(raw.duration); const dist = str(raw.distance);
+  const sets = (f) => Array.from({ length: Math.max(n, 1) }, (_, i) => row(n > 1 ? `Set ${i + 1}` : 'Result', f(i)));
+  if (cal && !dur && !dist) return { what: `${cal} cal`, rows: sets((i) => field(i, 'duration', 'Time')) };
+  if (dist && !dur && !cal) return { what: unit(dist, ex.distanceUnit, 'm'), rows: sets((i) => field(i, 'duration', 'Time')) };
+  if (dur && !dist && !cal && CARDIO_NAME.test(name)) {
+    const what = unit(dur, ex.durationUnit, 'min');
+    return CALORIE_MACHINE.test(name)
+      ? { what, rows: sets((i) => field(i, 'calories', 'Calories')) }
+      : { what, rows: sets((i) => field(i, 'distance', DISTANCE_LABEL[ex.distanceUnit] || 'Distance')) };
+  }
+  return null;
+}
+
+// The website's card calls this too, so both show the same boxes. inStrength: a superset or
+// straight set, where only calories or a cardio machine's name turn it on.
+export function cardioGoalFor(raw, ex, n, inStrength) {
+  if (inStrength && (ex.isPercentageBased || ex.weight || !(str(raw.calories) || CARDIO_NAME.test(str(raw.name))))) return null;
+  return cardioGoal(ex, n, str(raw.name), raw);
+}
+
 function strengthRows(raw, ex, maxes, last) {
   const count = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(ex.setsCount) || parseInt(ex.sets) || 1);
   const q = str(ex.qualifier);
@@ -32,6 +61,9 @@ function strengthRows(raw, ex, maxes, last) {
   const tail = q && !dropType ? ` ${q}` : '';
   const each = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
 
+  // A bike for calories, or a timed row, inside a superset: the same goal rule as on its own.
+  const goal = cardioGoalFor(raw, ex, count, true);
+  if (goal) return { target: `${plural(count, 'set')} of ${goal.what}${tail}`, rows: goal.rows };
   if (!ex.isPercentageBased && (ex.duration || ex.distance)) {
     const what = join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]);
     return {
@@ -109,7 +141,10 @@ function prepareExercise(raw, index, type, ctx) {
       str(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
       str(ex.calories) && `${str(ex.calories)} cal`,
     ]);
-    if (cardio) {
+    const goal = cardio ? cardioGoalFor(raw, ex, n, false) : null;
+    if (goal) {
+      rows = goal.rows;
+    } else if (cardio) {
       // Both boxes always: a 3 mile run has a time, and a 20 minute row has a distance.
       // The unit is the label, so it's still there while they type.
       const label = { sec: 'Seconds', min: 'Minutes', hr: 'Hours', m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
