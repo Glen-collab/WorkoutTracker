@@ -31,3 +31,9 @@ console.log(bad + ' failed');
   const mine = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [{ name: 'Write Your Own Exercise', isUserDefined: true, userDefinedKind: 'strength' }] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
   console.log((mine.rows.map((r) => r.label).join(',') === 'Exercise,Amount' ? 'PASS' : 'FAIL') + ' write your own exercise is unchanged');
 }
+// A hold: a time box per set with the target as its hint, plus weight when loaded (Glen, 2026-12-08).
+{
+  const hold = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [{ name: 'Waiter Hold Opposite Knee Up Balance', setsCount: '3', duration: '30', durationUnit: 'sec', weight: '3', qualifier: 'each leg' }] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
+  const f = hold.rows.map((r) => r.fields.map((x) => `${x.name}=${x.hint}`).join(',')).join(' ');
+  console.log((f === 'weight=3,duration=30 sec weight=3,duration=30 sec weight=3,duration=30 sec' ? 'PASS' : 'FAIL') + ' a loaded hold: weight and time each set (' + f + ')');
+}

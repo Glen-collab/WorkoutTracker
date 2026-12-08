@@ -79,8 +79,11 @@ function strengthRows(raw, ex, maxes, last) {
     return {
       target: `${plural(count, 'set')} of ${what}${tail}`,
       // A set distance (row 300 m) inside a superset: the time is what improves (Glen, 2026-12-07).
-      rows: ex.weight && !isBodyWeight(ex.weight) ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'weight', ex.weight))])
-        : ex.distance && !ex.duration ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'duration', 'Time'))]) : [],
+      // A hold (balance 30 sec) gets a time box per set too: people like to see each set (Glen, 2026-12-08).
+      // The target is the gray hint; a loaded one keeps its weight box.
+      rows: each(count, (i) => [row(`Set ${i + 1}`,
+        ...(ex.weight && !isBodyWeight(ex.weight) ? [field(i, 'weight', ex.weight)] : []),
+        field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
     };
   }
   if (isFunctional(ex.name)) {

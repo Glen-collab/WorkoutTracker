@@ -583,33 +583,32 @@ export default function ExerciseCard({
           {targetBits.length > 0 && (
             <div style={s.timedTarget}>{targetBits.join('  ·  ')}{ex.qualifier ? ` ${ex.qualifier}` : ''}</div>
           )}
-          {showWeight && Array.from({ length: tSets }).map((_, si) => (
+          {/* Each set: the weight when loaded, and how long it went (a hold: 0:16, then 0:30). Glen, 2026-12-08. */}
+          {Array.from({ length: tSets }).map((_, si) => (
             <div key={si}>
-              <div style={s.setLabel}>Set {si + 1} — weight</div>
-              <input
-                type="text"
-                placeholder={isBodyWeight(ex.weight) ? 'Body weight' : `${ex.weight}`}
-                value={getTrack(si, 'weight')}
-                onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
-                onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
-                style={{ ...s.condInput, marginBottom: '6px', ...lockStyle }}
-                readOnly={inputLocked}
-              />
-            </div>
-          ))}
-          {/* A set distance (row 300 m) inside a superset: the time is what improves (Glen, 2026-12-07). */}
-          {!showWeight && ex.distance && !ex.duration && Array.from({ length: tSets }).map((_, si) => (
-            <div key={`t${si}`}>
-              <div style={s.setLabel}>Set {si + 1} — time</div>
-              <input
-                type="text"
-                placeholder="Time, like 1:19"
-                value={getTrack(si, 'duration')}
-                onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
-                onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
-                style={{ ...s.condInput, marginBottom: '6px', ...lockStyle }}
-                readOnly={inputLocked}
-              />
+              <div style={s.setLabel}>Set {si + 1}</div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {showWeight && (
+                  <input
+                    type="text"
+                    placeholder={`${ex.weight}`}
+                    value={getTrack(si, 'weight')}
+                    onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
+                    onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
+                    style={{ ...s.condInput, flex: 1, marginBottom: '6px', ...lockStyle }}
+                    readOnly={inputLocked}
+                  />
+                )}
+                <input
+                  type="text"
+                  placeholder={ex.duration ? `Time (${formatWithUnit(ex.duration, dUnit)})` : 'Time, like 1:19'}
+                  value={getTrack(si, 'duration')}
+                  onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
+                  onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
+                  style={{ ...s.condInput, flex: 1, marginBottom: '6px', ...lockStyle }}
+                  readOnly={inputLocked}
+                />
+              </div>
             </div>
           ))}
           {renderMarkButton()}
