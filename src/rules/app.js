@@ -122,8 +122,14 @@ function prepareExercise(raw, index, type, ctx) {
   const strength = STRENGTH.includes(type);
   let target; let rows = [];
   if (raw.isUserDefined) {
-    target = str(raw.notes) ? '' : 'Your choice. Write in what you did.';
-    rows = [row('Exercise', field(null, 'custom_name', '')), row('Amount', field(null, 'sets', 'Sets'), field(null, 'reps', 'Reps'))];
+    // Choose Your Own Cardio: a machine and how long or how far, as on the website (Glen, 2026-12-08).
+    const cardioKind = raw.userDefinedKind === 'cardio';
+    target = str(raw.notes) ? '' : cardioKind ? 'Your choice of cardio. Write in what you did.' : 'Your choice. Write in what you did.';
+    rows = cardioKind
+      ? [row('Machine or exercise', field(null, 'custom_name', 'Like Stairmaster or a run')),
+        row('Minutes', field(null, 'duration', 'min')), row('Miles', field(null, 'distance', 'mi')),
+        row('Intervals', field(null, 'interval', 'Like 30s on, 30s off'))]
+      : [row('Exercise', field(null, 'custom_name', '')), row('Amount', field(null, 'sets', 'Sets'), field(null, 'reps', 'Reps'))];
   } else if (ex.sprintDistance) {
     const n = parseInt(ex.setsCount || ex.sets) || 1;
     const goal = computeTargetTime(ctx.sprintPBs?.[ex.sprintDistance], ex.targetPct);

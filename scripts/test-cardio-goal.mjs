@@ -23,3 +23,11 @@ check('a DB Row is a lift', boxes(b)[0].includes('reps'));
 b = day('superset', { name: 'Plank', duration: '30', sets: 3 });
 check('a plank keeps its old boxes', !boxes(b).some((x) => x.includes('calories') || x.includes('distance')));
 console.log(bad + ' failed');
+// Choose Your Own Cardio: a machine, minutes, miles and intervals, not sets and reps.
+{
+  const own = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'conditioning', exercises: [{ name: 'Choose Your Own Cardio', isUserDefined: true, userDefinedKind: 'cardio' }] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
+  const keys = own.rows.map((r) => r.fields.map((f) => f.key).join(',')).join(' ');
+  console.log((keys === 'null-custom_name null-duration null-distance null-interval' ? 'PASS' : 'FAIL') + ' choose your own cardio: machine, minutes, miles, intervals (' + keys + ')');
+  const mine = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [{ name: 'Write Your Own Exercise', isUserDefined: true, userDefinedKind: 'strength' }] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
+  console.log((mine.rows.map((r) => r.label).join(',') === 'Exercise,Amount' ? 'PASS' : 'FAIL') + ' write your own exercise is unchanged');
+}
