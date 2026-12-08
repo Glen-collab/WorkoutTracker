@@ -124,7 +124,8 @@ function strengthRows(raw, ex, maxes, last) {
   return {
     target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${tail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight' : `weight: ${weightText(ex.weight)}`)]),
     // Body weight: nothing to weigh, so just the reps (Glen, 2026-12-08).
-    rows: each(n, (i) => [row(`Set ${i + 1}`, ...(isBodyWeight(ex.weight) ? [] : [field(i, 'weight', last?.weights?.[i])]), field(i, 'reps', repsAt(i)))]),
+    // The box shows last week's weight, else the builder's (Glen, 2026-12-08: the weight I put in didn't come over).
+    rows: each(n, (i) => [row(`Set ${i + 1}`, ...(isBodyWeight(ex.weight) ? [] : [field(i, 'weight', last?.weights?.[i] || str(ex.weight))]), field(i, 'reps', repsAt(i)))]),
   };
 }
 

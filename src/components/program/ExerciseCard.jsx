@@ -719,7 +719,7 @@ export default function ExerciseCard({
                   <input
                     type="text"
                     inputMode="text"
-                    placeholder={dumbbells(ex) === 2 ? "One dumbbell (lbs)" : isMachineExercise ? "Weight / lbs (or BW)" : "Weight (lbs) or BW"}
+                    placeholder={ex.weight && !isBodyWeight(ex.weight) ? weightText(ex.weight) : dumbbells(ex) === 2 ? "One dumbbell (lbs)" : isMachineExercise ? "Weight / lbs (or BW)" : "Weight (lbs) or BW"}
                     value={getTrack(si, 'weight')}
                     onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
                     style={{ ...s.condInput, flex: 1, marginBottom: 0, ...lockStyle }}

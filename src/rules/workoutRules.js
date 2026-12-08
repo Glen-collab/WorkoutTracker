@@ -115,7 +115,10 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           const presetWeight = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].weight || '') : '';
           const presetReps = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].reps || '') : '';
           const repsPerSet = ex.repsPerSet?.[si] ? String(ex.repsPerSet[si]).match(/\d+/)?.[0] || '' : '';
-          weights.push(trackedWeight || presetWeight || '');
+          // A trainer ran it: an empty weight box was the builder's weight it showed (Glen, 2026-12-08),
+          // as with reps. Body weight is not a weight to log.
+          const shownWeight = isOneOnOne && !ex.isPercentageBased && !/^(bw|bwt|bw\.|body ?weight|body ?wt\.?)$/i.test(String(ex.weight || '').trim()) ? (ex.weight || '') : '';
+          weights.push(trackedWeight || presetWeight || shownWeight || '');
           // A trainer ran it: an empty box was the reps the box SHOWED (repsPerSet, else reps), never a
           // hidden scheme's (Glen, 2026-12-08: shown 3 x 15, logged 10, 10, 8 from a "10-10-8-8" left in the program).
           actualReps.push(trackedReps || (isOneOnOne ? (repsPerSet || prescribedReps || presetReps) : presetReps) || '');
