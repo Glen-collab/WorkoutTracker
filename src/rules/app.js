@@ -49,6 +49,16 @@ function cardioGoal(ex, n, name, raw) {
 
 // The website's card calls this too, so both show the same boxes. inStrength: a superset or
 // straight set, where only calories or a cardio machine's name turn it on.
+// The builder's weight box, as a client reads it: BWT -> "Body weight", 135 -> "135 lbs" (Glen, 2026-12-08).
+// Anything else ("Yellow band", "25-35", "70%") as the coach wrote it.
+const BODY_WEIGHT = /^(bw|bwt|bw\.|body ?weight|body ?wt\.?)$/i;
+export const isBodyWeight = (v) => BODY_WEIGHT.test(str(v));
+export function weightText(v) {
+  const w = str(v);
+  if (isBodyWeight(w)) return 'Body weight';
+  return /^\d+(\.\d+)?$/.test(w) ? `${w} lbs` : w;
+}
+
 export function cardioGoalFor(raw, ex, n, inStrength) {
   if (inStrength && (ex.isPercentageBased || ex.weight || !(str(raw.calories) || CARDIO_NAME.test(str(raw.name))))) return null;
   return cardioGoal(ex, n, str(raw.name), raw);
@@ -69,7 +79,7 @@ function strengthRows(raw, ex, maxes, last) {
     return {
       target: `${plural(count, 'set')} of ${what}${tail}`,
       // A set distance (row 300 m) inside a superset: the time is what improves (Glen, 2026-12-07).
-      rows: ex.weight ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'weight', ex.weight))])
+      rows: ex.weight && !isBodyWeight(ex.weight) ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'weight', ex.weight))])
         : ex.distance && !ex.duration ? each(count, (i) => [row(`Set ${i + 1}`, field(i, 'duration', 'Time'))]) : [],
     };
   }
@@ -112,8 +122,9 @@ function strengthRows(raw, ex, maxes, last) {
   const n = pcts.length && ex.isPercentageBased ? pcts.length : count;
   const reps = str(ex.reps) || str(ex.repsPerSet?.[0]);
   return {
-    target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${tail}`, str(ex.weight) && `weight: ${str(ex.weight)}`]),
-    rows: each(n, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]), field(i, 'reps', repsAt(i)))]),
+    target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${tail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight' : `weight: ${weightText(ex.weight)}`)]),
+    // Body weight: nothing to weigh, so just the reps (Glen, 2026-12-08).
+    rows: each(n, (i) => [row(`Set ${i + 1}`, ...(isBodyWeight(ex.weight) ? [] : [field(i, 'weight', last?.weights?.[i])]), field(i, 'reps', repsAt(i)))]),
   };
 }
 
@@ -144,7 +155,7 @@ function prepareExercise(raw, index, type, ctx) {
     target = join([
       n > 1 && `${n} sets`, str(ex.reps) && `${str(ex.reps)}${/[a-z]/i.test(str(ex.reps)) ? '' : ' reps'}${str(ex.qualifier) ? ` ${str(ex.qualifier)}` : ''}`,
       unit(ex.duration, ex.durationUnit, units.time), unit(ex.distance, ex.distanceUnit, units.distance),
-      str(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
+      weightText(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
       str(ex.calories) && `${str(ex.calories)} cal`,
     ]);
     const goal = cardio ? cardioGoalFor(raw, ex, n, false) : null;
@@ -157,7 +168,7 @@ function prepareExercise(raw, index, type, ctx) {
       const all = (v) => (/^[\d.]+$/.test(str(v)) ? String(v * Math.max(n, 1)) : str(v));
       rows = [row(label[ex.durationUnit || units.time] || 'Time', field(null, 'duration', all(ex.duration))),
         row(label[ex.distanceUnit || units.distance] || 'Distance', field(null, 'distance', all(ex.distance)))];
-    } else if (type === 'circuit' && ex.weight) rows = [row('Weight', field(0, 'weight', ex.weight))];
+    } else if (type === 'circuit' && ex.weight) rows = [row('Weight', field(0, 'weight', isBodyWeight(ex.weight) ? 'Body weight' : ex.weight))];
   }
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
   const library = ctx.videos?.[str(raw.name).toLowerCase()];

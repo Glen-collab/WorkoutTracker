@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
-import { cardioGoalFor } from '../../rules/app';
+import { cardioGoalFor, weightText, isBodyWeight } from '../../rules/app';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
 import { getMotivationalMessage } from '../../data/exerciseMotivation';
@@ -568,7 +568,7 @@ export default function ExerciseCard({
         : (parseInt(ex.setsCount) || (Array.isArray(ex.sets) ? ex.sets.length : parseInt(ex.sets)) || 1);
       const dUnit = getUnitLabel(ex.durationUnit, 'sec');
       const distUnit = getUnitLabel(ex.distanceUnit, 'yd');
-      const showWeight = !!ex.weight;   // loaded carry / weighted hold
+      const showWeight = !!ex.weight && !isBodyWeight(ex.weight);   // loaded carry / weighted hold (BWT is not a load)
       const isActualHold = /\b(plank|wall\s?sit|dead\s?hang|hang|l-?sit|hollow|bridge|superman|iso|isometric|hold)\b/i.test(ex.name || '');
       const timedLabel = showWeight ? 'Loaded — for time/distance' : (isActualHold ? 'Hold for time' : 'For time/distance');
       // The fixed prescription shown as a blue line (no input needed).
@@ -588,7 +588,7 @@ export default function ExerciseCard({
               <div style={s.setLabel}>Set {si + 1} — weight</div>
               <input
                 type="text"
-                placeholder={`${ex.weight}`}
+                placeholder={isBodyWeight(ex.weight) ? 'Body weight' : `${ex.weight}`}
                 value={getTrack(si, 'weight')}
                 onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
                 onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'weight', e.target.value)}
@@ -1007,7 +1007,7 @@ export default function ExerciseCard({
         <div style={s.targetText}>
           {sets} sets x {ex.reps || ex.repsPerSet?.[0] || '?'} reps
         </div>
-        {ex.weight && <div style={s.detailRow}>Weight: {ex.weight}{ex.qualifier ? ` ${ex.qualifier}` : ''}</div>}
+        {ex.weight && <div style={s.detailRow}>Weight: {weightText(ex.weight)}{ex.qualifier ? ` ${ex.qualifier}` : ''}</div>}
         {Array.from({ length: sets }).map((_, si) => {
           const prevW = prevWeights[si];
           const wPlaceholder = prevW ? `${prevW} lbs (last wk)` : 'Weight (lbs)';
@@ -1461,7 +1461,7 @@ export default function ExerciseCard({
     const details = [
       condSets && condSets !== '1' && condSets !== '0' ? { label: 'Sets', val: condSets } : null,
       ex.reps ? { label: 'Reps', val: ex.reps } : null,
-      ex.weight ? { label: 'Weight', val: `${ex.weight} lbs` } : null,
+      ex.weight ? { label: 'Weight', val: weightText(ex.weight) } : null,
       ex.distance ? { label: 'Target', val: `${ex.distance} ${distUnit}`, highlight: true } : null,
       ex.duration ? { label: 'Target', val: `${ex.duration} ${dUnit}`, highlight: true } : null,
       ex.calories ? { label: 'Calories', val: `${ex.calories} cal`, highlight: true } : null,
@@ -1586,7 +1586,7 @@ export default function ExerciseCard({
             {ex.weight && (
               <input
                 type="text"
-                placeholder={`${ex.weight} lbs`}
+                placeholder={weightText(ex.weight)}
                 value={getTrack(null, 'weight')}
                 onChange={(e) => onUpdateTracking(blockIndex, exIndex, null, 'weight', e.target.value)}
                 style={{ ...s.condInput, flex: 1, minWidth: '80px', marginBottom: 0, ...lockStyle }}
@@ -1604,7 +1604,7 @@ export default function ExerciseCard({
     <>
       {ex.reps && <div style={s.targetText}>Reps: {ex.reps}</div>}
       {[
-        { label: 'Weight', val: ex.weight },
+        { label: 'Weight', val: weightText(ex.weight) },
         { label: 'Duration', val: ex.duration },
         { label: 'Rest', val: ex.rest },
       ]
