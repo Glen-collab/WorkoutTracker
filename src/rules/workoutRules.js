@@ -114,7 +114,9 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           const presetReps = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].reps || '') : '';
           const repsPerSet = ex.repsPerSet?.[si] ? String(ex.repsPerSet[si]).match(/\d+/)?.[0] || '' : '';
           weights.push(trackedWeight || presetWeight || '');
-          actualReps.push(trackedReps || presetReps || (isOneOnOne ? (repsPerSet || prescribedReps) : ''));
+          // A trainer ran it: an empty box was the reps the box SHOWED (repsPerSet, else reps), never a
+          // hidden scheme's (Glen, 2026-12-08: shown 3 x 15, logged 10, 10, 8 from a "10-10-8-8" left in the program).
+          actualReps.push(trackedReps || (isOneOnOne ? (repsPerSet || prescribedReps || presetReps) : presetReps) || '');
           // Track prescribed weights for comparison
           if (ex.isPercentageBased && ex.percentages?.[si] && maxes) {
             const baseMax = ex.baseMax || 'bench';

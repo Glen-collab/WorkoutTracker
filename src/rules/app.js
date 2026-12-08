@@ -152,7 +152,8 @@ export function prepare(json) {
   }));
 }
 
-// Same input plus { tracking, profile, minutes, effort } -> what log-workout.php expects.
+// Same input plus { tracking, profile, minutes, effort, trainer } -> what log-workout.php expects.
+// trainer: true on the gym iPad, where an empty box means the trainer saw it done as shown.
 export function log(json) {
   const input = JSON.parse(json);
   const program = { ...input.program, blocks: dayBlocks(input) };
@@ -164,7 +165,7 @@ export function log(json) {
   }
   const maxes = input.maxes || {}; const profile = input.profile || {};
   return JSON.stringify({
-    workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes, sprintPBs: input.sprintPBs || {}, isOneOnOne: false }),
+    workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes, sprintPBs: input.sprintPBs || {}, isOneOnOne: !!input.trainer }),
     volume_stats: workoutStats({ blocks: program.blocks, tracking: trackingData, maxes, profile, minutes: input.minutes, effort: input.effort }),
   });
 }
