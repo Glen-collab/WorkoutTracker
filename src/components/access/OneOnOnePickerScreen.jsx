@@ -17,78 +17,77 @@ const KIOSK_BASE = 'https://app.bestrongagain.com/api/kiosk/';
 const styles = {
   page: {
     minHeight: '100vh',
-    background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+    background: '#f4f6fa',
     display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
     padding: '32px 16px',
   },
   card: {
     width: '100%', maxWidth: '520px',
-    background: 'rgba(255,255,255,0.06)',
-    border: '1px solid rgba(255,255,255,0.12)',
-    borderRadius: '16px', padding: '24px 22px', color: '#fff',
-    boxShadow: '0 6px 24px rgba(0,0,0,0.35)',
+    background: '#fff',
+    border: '1px solid #e4e8ef',
+    borderRadius: '16px', padding: '24px 22px', color: '#14161c',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
   },
   brand: {
     fontSize: '12px', textTransform: 'uppercase', letterSpacing: '3px',
-    color: 'rgba(255,255,255,0.5)', textAlign: 'center', marginBottom: '8px', fontWeight: 700,
+    color: 'rgba(20,22,28,0.5)', textAlign: 'center', marginBottom: '8px', fontWeight: 700,
   },
   title: {
     fontSize: '26px', fontWeight: 900, textAlign: 'center', marginBottom: '4px',
-    background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
-    WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+    color: '#1d6fe8',
   },
-  sub: { fontSize: '14px', color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginBottom: '18px', lineHeight: 1.4 },
+  sub: { fontSize: '14px', color: 'rgba(20,22,28,0.7)', textAlign: 'center', marginBottom: '18px', lineHeight: 1.4 },
   fieldLabel: {
     fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '1px',
-    color: 'rgba(255,255,255,0.65)', marginBottom: '6px',
+    color: 'rgba(20,22,28,0.65)', marginBottom: '6px',
   },
   groupLabel: {
     fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '1px',
-    color: '#fbbf24', margin: '14px 2px 6px',
+    color: '#1d6fe8', margin: '14px 2px 6px',
   },
   search: {
-    width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.3)', color: '#fff',
-    border: '1.5px solid rgba(255,255,255,0.2)', borderRadius: '10px',
+    width: '100%', padding: '12px 14px', background: '#fff', color: '#14161c',
+    border: '1.5px solid rgba(20,22,28,0.2)', borderRadius: '10px',
     fontSize: '15px', marginBottom: '12px', boxSizing: 'border-box', outline: 'none',
   },
   list: {
-    border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px',
-    background: 'rgba(0,0,0,0.2)', overflow: 'hidden',
+    border: '1px solid rgba(20,22,28,0.08)', borderRadius: '10px',
+    background: '#fff', overflow: 'hidden',
   },
   row: {
-    padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.06)',
+    padding: '14px 16px', borderBottom: '1px solid rgba(20,22,28,0.06)',
     cursor: 'pointer', fontSize: '16px', fontWeight: 600,
     display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px',
   },
-  rowMeta: { fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontWeight: 500 },
-  empty: { padding: '18px', textAlign: 'center', color: 'rgba(255,255,255,0.5)', fontSize: '14px' },
-  status: { padding: '14px', textAlign: 'center', color: 'rgba(255,255,255,0.7)' },
+  rowMeta: { fontSize: '12px', color: 'rgba(20,22,28,0.45)', fontWeight: 500 },
+  empty: { padding: '18px', textAlign: 'center', color: 'rgba(20,22,28,0.5)', fontSize: '14px' },
+  status: { padding: '14px', textAlign: 'center', color: 'rgba(20,22,28,0.7)' },
   errorBox: {
-    background: 'rgba(220,38,38,0.2)', border: '1px solid rgba(220,38,38,0.4)',
-    borderRadius: '10px', padding: '12px 14px', color: '#fecaca', fontSize: '13px', marginBottom: '14px',
+    background: '#fef2f2', border: '1px solid #fecaca',
+    borderRadius: '10px', padding: '12px 14px', color: '#991b1b', fontSize: '13px', marginBottom: '14px',
   },
   rowBtns: { display: 'flex', gap: '8px', marginTop: '14px' },
   ghostBtn: {
-    flex: 1, padding: '13px', background: 'rgba(255,255,255,0.08)',
-    border: '1px dashed rgba(255,255,255,0.3)', borderRadius: '10px',
-    color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer',
+    flex: 1, padding: '13px', background: 'rgba(20,22,28,0.08)',
+    border: '1px dashed rgba(20,22,28,0.3)', borderRadius: '10px',
+    color: '#1d6fe8', fontSize: '14px', fontWeight: 700, cursor: 'pointer',
   },
   primaryBtn: {
     width: '100%', marginTop: '8px', padding: '14px',
-    background: 'linear-gradient(135deg, #f59e0b, #d97706)', border: 'none',
+    background: '#1d6fe8', border: 'none',
     borderRadius: '10px', color: '#fff', fontSize: '16px', fontWeight: 800, cursor: 'pointer',
   },
   linkBtn: {
     width: '100%', marginTop: '12px', padding: '8px', background: 'none', border: 'none',
-    color: 'rgba(255,255,255,0.6)', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline',
+    color: 'rgba(20,22,28,0.6)', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline',
   },
   overlay: {
     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', zIndex: 50,
   },
   modal: {
-    width: '100%', maxWidth: '380px', background: '#1e293b',
-    border: '1px solid rgba(255,255,255,0.15)', borderRadius: '14px', padding: '22px', color: '#fff',
+    width: '100%', maxWidth: '380px', background: '#fff',
+    border: '1px solid rgba(20,22,28,0.15)', borderRadius: '14px', padding: '22px', color: '#14161c',
   },
 };
 
@@ -366,7 +365,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           {onSwitch && (
             <button
               onClick={(e) => { e.stopPropagation(); onSwitch(c); }}
-              style={{ background: 'rgba(245,158,11,0.18)', color: '#fcd34d', border: '1px solid rgba(245,158,11,0.45)', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              style={{ background: '#eaf1fd', color: '#1d6fe8', border: '1px solid #bcd3f7', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
             >⚙ Program</button>
           )}
           {onUngroup && (
@@ -378,7 +377,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           {onRemove && (
             <button
               onClick={(e) => { e.stopPropagation(); onRemove(c); }}
-              style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.45)', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
             >Remove</button>
           )}
         </span>
@@ -409,7 +408,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
             {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
           </select>
         )}
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 2px 14px', fontSize: '13px', color: 'rgba(255,255,255,0.8)', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 2px 14px', fontSize: '13px', color: 'rgba(20,22,28,0.8)', cursor: 'pointer' }}>
           <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
           Email this client a link to their dashboard
         </label>
@@ -477,23 +476,23 @@ export default function OneOnOnePickerScreen({ onPick }) {
                   <div style={{ ...styles.groupLabel, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <span>
                       👥 {name}
-                      {gLabel && <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 600, textTransform: 'none', letterSpacing: 0 }}> · {gLabel}</span>}
+                      {gLabel && <span style={{ color: 'rgba(20,22,28,0.45)', fontWeight: 600, textTransform: 'none', letterSpacing: 0 }}> · {gLabel}</span>}
                     </span>
                     {members.length >= 2 && (
                       editMode
                         ? <span style={{ display: 'flex', gap: '6px' }}>
                             <button
                               onClick={() => startGroup(name, members)}
-                              style={{ background: 'rgba(255,255,255,0.08)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
+                              style={{ background: 'rgba(20,22,28,0.08)', color: '#14161c', border: '1px solid rgba(20,22,28,0.3)', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
                             >⚙ Workout</button>
                             <button
                               onClick={() => disbandGroup(name, members)}
-                              style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.45)', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
+                              style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
                             >Disband</button>
                           </span>
                         : <button
                             onClick={() => (gcode ? trainGroup(name, members, gcode) : startGroup(name, members))}
-                            style={{ background: 'rgba(245,158,11,0.18)', color: '#fcd34d', border: '1px solid rgba(245,158,11,0.45)', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
+                            style={{ background: '#eaf1fd', color: '#1d6fe8', border: '1px solid #bcd3f7', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
                           >▶ Train together</button>
                     )}
                   </div>
@@ -523,7 +522,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
               <button style={styles.ghostBtn} onClick={() => setEditMode((v) => !v)}>{editMode ? '✓ Done' : '✏️ Edit'}</button>
             )}
           </div>
-          {editMode && <p style={{ ...styles.sub, color: '#fcd34d', marginTop: '10px' }}>“⚙ Program” = switch a client's program · “Ungroup”/“Disband” = take someone out of a group (they stay a client) · “Remove” = unpin entirely (keeps their program).</p>}
+          {editMode && <p style={{ ...styles.sub, color: '#1d6fe8', marginTop: '10px' }}>“⚙ Program” = switch a client's program · “Ungroup”/“Disband” = take someone out of a group (they stay a client) · “Remove” = unpin entirely (keeps their program).</p>}
         </>
       )}
 
@@ -531,7 +530,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
         <div style={styles.overlay}>
           <div style={styles.modal}>
             <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '6px' }}>👥 {groupSession.name}</div>
-            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
+            <p style={{ fontSize: '13px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
               {groupSession.members.map((m) => m.name).join(', ')} — put the group on one program. They’ll all be on it (like an individual), it loads straight to this workout next time, and logging emails everyone.
             </p>
             <div style={styles.fieldLabel}>Group’s program</div>
@@ -551,7 +550,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
         <div style={styles.overlay}>
           <div style={styles.modal}>
             <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '6px' }}>Change {switchClient.name}’s program</div>
-            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
+            <p style={{ fontSize: '13px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
               Pick a new program for {switchClient.name}. They start it at Week 1, Day 1, and it loads straight to this workout next time.
             </p>
             <div style={styles.fieldLabel}>Program</div>
@@ -571,7 +570,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
         <div style={styles.overlay}>
           <div style={styles.modal}>
             <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '8px' }}>Keep {pendingPin.name} in your folder?</div>
-            <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4, marginBottom: '18px' }}>
+            <p style={{ fontSize: '14px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '18px' }}>
               They’ll stay pinned at the top of your 1-on-1 list for quick access.
             </p>
             <button style={styles.primaryBtn} onClick={() => confirmPin(true)}>Keep &amp; start workout</button>

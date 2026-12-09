@@ -4,6 +4,7 @@ import useTrackerAPI, { markOnboarding } from './hooks/useTrackerAPI';
 import AccessScreen from './components/access/AccessScreen';
 import KioskPickerScreen from './components/access/KioskPickerScreen';
 import OneOnOnePickerScreen from './components/access/OneOnOnePickerScreen';
+import BsaStrip from './components/BsaStrip';
 import TabletGate from './components/access/TabletGate';
 import CodeSignIn from './components/access/CodeSignIn';
 import ConsentScreen from './components/consent/ConsentScreen';
@@ -1540,7 +1541,7 @@ export default function App() {
       )}
       {screen === 'access' && !paymentRequired && (
         isOneOnOne
-          ? <TabletGate><OneOnOnePickerScreen onPick={handleLoadProgram} /></TabletGate>
+          ? <><BsaStrip /><TabletGate><OneOnOnePickerScreen onPick={handleLoadProgram} /></TabletGate></>
           : isKioskStation
             ? <TabletGate><KioskPickerScreen onPick={handleLoadProgram} /></TabletGate>
             : <AccessScreen onLoadProgram={handleLoadProgram} />
