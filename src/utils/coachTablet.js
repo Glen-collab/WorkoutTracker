@@ -5,6 +5,17 @@
 const API = 'https://app.bestrongagain.com/api';
 const STORE = 'bsa_tablet_key';
 
+// The website's 1-on-1 tab hands over a tablet key made from the coach's website sign-in
+// (#tablet=<key>), so a coach with no password isn't asked for one (Glen, 2026-12-09).
+// In the hash, so it never reaches a server log; taken out of the address at once.
+try {
+  const m = /[#&]tablet=([^&]+)/.exec(window.location.hash);
+  if (m) {
+    localStorage.setItem(STORE, decodeURIComponent(m[1]));
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+} catch { /* no storage: the sign-in box still works */ }
+
 export function tabletHeaders() {
   try {
     const key = localStorage.getItem(STORE);
