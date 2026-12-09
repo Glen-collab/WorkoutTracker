@@ -3,8 +3,8 @@
 import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
-import { dumbbells } from './exerciseFacts';
-import { defaultUnits, metricsFromLog, workoutStats } from './metrics';
+import { dumbbells, weightFactor, weightSide } from './exerciseFacts';
+import { defaultUnits, metricsFromLog, plannedStats, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 import { swapChoices, swapLastWeek } from './swaps';
 
@@ -124,8 +124,13 @@ function strengthRows(raw, ex, maxes, last) {
   }
   const n = pcts.length && ex.isPercentageBased ? pcts.length : count;
   const reps = str(ex.reps) || str(ex.repsPerSet?.[0]);
+  // "65 lbs each arm": the side goes with the weight, so nobody wonders if it's both together.
+  const side = weightSide({ ...ex, name: str(raw.name) });
+  const sided = side && /^\d+(\.\d+)?$/.test(str(ex.weight));
+  const repsTail = sided && side !== 'in each hand' ? '' : tail;
   return {
-    target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${tail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight' : `weight: ${weightText(ex.weight)}`)]),
+    target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${repsTail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight'
+      : sided ? `${weightText(ex.weight)} ${side}` : `weight: ${weightText(ex.weight)}`)]),
     // Body weight: nothing to weigh, so just the reps (Glen, 2026-12-08).
     // The box shows last week's weight, else the builder's (Glen, 2026-12-08: the weight I put in didn't come over).
     rows: each(n, (i) => [row(`Set ${i + 1}`, ...(isBodyWeight(ex.weight) ? [] : [field(i, 'weight', last?.weights?.[i] || str(ex.weight))]), field(i, 'reps', repsAt(i)))]),
@@ -183,7 +188,7 @@ function prepareExercise(raw, index, type, ctx) {
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
   const library = ctx.videos?.[str(raw.name).toLowerCase()];
   return {
-    index, name, target: str(target), rows, each: dumbbells({ ...ex, name }) === 2,
+    index, name, target: str(target), rows, each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name: str(raw.name) }),
     // What the coach wrote, when the client has swapped it for something else.
     from: raw.swappedName ? str(raw.name) : '', prescribed: str(raw.name),
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),
@@ -230,6 +235,19 @@ export function log(json) {
     workout_data: buildWorkoutData({ program, week: input.week, day: input.day, trackingData, recommendations: {}, maxes, sprintPBs: input.sprintPBs || {}, isOneOnOne: !!input.trainer }),
     volume_stats: workoutStats({ blocks: program.blocks, tracking: trackingData, maxes, profile, minutes: input.minutes, effort: input.effort }),
   });
+}
+
+// What one exercise adds to the day's tonnage, done as written: the builder's "Counts as" line.
+// { exercise, blockType, maxes } -> { lbs, weight, reps, factor, sets, bodyPct }. The words are the builder's.
+export function counts(json) {
+  const { exercise, blockType, maxes } = JSON.parse(json);
+  const ex = normalizeExercise(exercise, exercise);
+  const stats = plannedStats([{ type: blockType || 'straight-set', exercises: [exercise] }], maxes || {}, {});
+  const sets = (typeof ex.sets === 'number' && ex.sets > 0 ? ex.sets : 0) || parseInt(ex.setsCount) || parseInt(ex.sets) || 1;
+  const w = Number(str(exercise.weight)); const r = Number(str(ex.reps));
+  const plain = !ex.isPercentageBased && w > 0 && r > 0;
+  return JSON.stringify({ lbs: stats.tonnage, sets, weight: plain ? w : 0, reps: plain ? r : 0,
+    factor: weightFactor({ ...ex, name: str(exercise.name) }), bodyPct: Number(str(ex.bodyweightPct)) || 0 });
 }
 
 export const history = (json) => JSON.stringify(metricsFromLog(JSON.parse(json)));

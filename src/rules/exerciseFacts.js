@@ -43,6 +43,17 @@ export function weightFactor(ex) {
   return bothArms ? 2 : reps * 2;
 }
 
+/** What a written weight means, said next to it (Glen, 2026-12-09: "25 pounds each arm").
+ * Mirrors weightFactor: '' when the weight is the whole load. Two dumbbells with legs taking
+ * turns: the weight is in each hand and the reps stay "each leg". */
+export function weightSide(ex) {
+  const q = String(ex?.qualifier || '').toLowerCase().trim();
+  const side = { each: 'each', 'each arm': 'each arm', 'each leg': 'each leg', 'each side': 'each side',
+    'all one arm first': 'each arm', 'all one leg first': 'each leg' }[q] || '';
+  if (dumbbells(ex) === 2 && (!side || LEGS.test(String(ex?.name || '')))) return 'in each hand';
+  return side;
+}
+
 /** Held for time, so "3 sets of 10 reps" makes no sense. */
 export function isHold(name) {
   const n = String(name || '');
