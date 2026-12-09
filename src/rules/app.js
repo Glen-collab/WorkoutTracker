@@ -64,6 +64,14 @@ export function cardioGoalFor(raw, ex, n, inStrength) {
   return cardioGoal(ex, n, str(raw.name), raw);
 }
 
+// The max a percentage lift runs off, by the names the app and the website keep: bench, squat, deadlift, clean.
+const MAX_KEYS = { bench: 'bench', squat: 'squat', deadlift: 'deadlift', clean: 'clean', powerClean: 'clean' };
+function maxKey(name, base) {
+  if (MAX_KEYS[base]) return MAX_KEYS[base];
+  for (const k of ['bench', 'squat', 'deadlift', 'clean']) if (get1RM(name, { [k]: 1 }) === 1) return k;
+  return '';
+}
+
 function strengthRows(raw, ex, maxes, last) {
   const count = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(ex.setsCount) || parseInt(ex.sets) || 1);
   const q = str(ex.qualifier);
@@ -115,6 +123,8 @@ function strengthRows(raw, ex, maxes, last) {
     };
   }
   const oneRM = ex.isPercentageBased ? get1RM(ex.name, maxes, base) : 0;
+  // No max yet: say which one, so the app can ask for it right here (Glen, 2026-12-09).
+  const needsMax = ex.isPercentageBased && pcts.length && !(oneRM > 0) ? maxKey(ex.name, base) : '';
   if (ex.isPercentageBased && pcts.length && oneRM > 0) {
     const weight = (p) => (p ? calculateWeight(oneRM, p) : '');
     return {
@@ -128,7 +138,7 @@ function strengthRows(raw, ex, maxes, last) {
   const side = weightSide({ ...ex, name: str(raw.name) });
   const sided = side && /^\d+(\.\d+)?$/.test(str(ex.weight));
   const repsTail = sided && side !== 'in each hand' ? '' : tail;
-  return {
+  return { needsMax,
     target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${repsTail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight'
       : sided ? `${weightText(ex.weight)} ${side}` : `weight: ${weightText(ex.weight)}`)]),
     // Body weight: nothing to weigh, so just the reps (Glen, 2026-12-08).
@@ -140,7 +150,7 @@ function strengthRows(raw, ex, maxes, last) {
 function prepareExercise(raw, index, type, ctx) {
   const ex = normalizeExercise(raw, raw);
   const strength = STRENGTH.includes(type);
-  let target; let rows = [];
+  let target; let rows = []; let needsMax = '';
   if (raw.isUserDefined) {
     // Choose Your Own Cardio: a machine and how long or how far, as on the website (Glen, 2026-12-08).
     const cardioKind = raw.userDefinedKind === 'cardio';
@@ -156,7 +166,7 @@ function prepareExercise(raw, index, type, ctx) {
     target = join([`${plural(n, 'sprint')} of ${ex.sprintDistance}`, str(ex.targetPct) && `${str(ex.targetPct).replace('%', '')}% effort`, goal && `goal ${goal}`]);
     rows = Array.from({ length: n }, (_, i) => row(`Sprint ${i + 1}`, field(i, 'sprintTime', 'Time')));
   } else if (strength) {
-    ({ target, rows } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[str(raw.name).toLowerCase()]));
+    ({ target, rows, needsMax } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[str(raw.name).toLowerCase()]));
   } else {
     const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
     const cardio = ['conditioning', 'cardio', 'movement'].includes(type);
@@ -188,7 +198,7 @@ function prepareExercise(raw, index, type, ctx) {
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
   const library = ctx.videos?.[str(raw.name).toLowerCase()];
   return {
-    index, name, target: str(target), rows, each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name: str(raw.name) }),
+    index, name, target: str(target), rows, needsMax: needsMax || '', each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name: str(raw.name) }),
     // What the coach wrote, when the client has swapped it for something else.
     from: raw.swappedName ? str(raw.name) : '', prescribed: str(raw.name),
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),
