@@ -1,6 +1,9 @@
-// Round weight to nearest 5 lbs (numbers ending in 5: 215, 225, 235...)
+// The nearest weight ending in 5 (195, 205, 215...): a 45 bar and pairs of plates.
+// Halfway rounds up: 260 -> 265. (Glen, 2026-12-09: "Have the weight always end in a 5".
+// It used to round to the nearest 10 and add 5, so 195 showed as 205.)
 export function roundToNearest5(weight) {
-  return Math.round(weight / 10) * 10 + 5;
+  if (!(weight > 0)) return 0;   // no max is no weight, not 5 lbs
+  return Math.round((weight - 5) / 10) * 10 + 5;
 }
 
 // Calculate weight from 1RM and percentage
