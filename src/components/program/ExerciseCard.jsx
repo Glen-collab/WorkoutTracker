@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
 import { cardioGoalFor, weightText, isBodyWeight } from '../../rules/app';
+import { defaultUnits } from '../../rules/metrics';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
 import { getMotivationalMessage } from '../../data/exerciseMotivation';
@@ -1604,7 +1605,11 @@ export default function ExerciseCard({
       {ex.reps && <div style={s.targetText}>Reps: {ex.reps}</div>}
       {[
         { label: 'Weight', val: weightText(ex.weight) },
-        { label: 'Duration', val: ex.duration },
+        // Distance and calories were never shown in a circuit, so a sled push or a farmers
+        // carry read "Rest" only (a client, 2026-12-09). Units as the app shows them.
+        { label: 'Distance', val: ex.distance && formatWithUnit(ex.distance, getUnitLabel(ex.distanceUnit, defaultUnits('circuit').distance)) },
+        { label: 'Duration', val: ex.duration && formatWithUnit(ex.duration, getUnitLabel(ex.durationUnit, defaultUnits('circuit').time)) },
+        { label: 'Calories', val: ex.calories },
         { label: 'Rest', val: ex.rest },
       ]
         .filter((d) => d.val)
