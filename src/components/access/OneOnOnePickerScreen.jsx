@@ -11,6 +11,7 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { tabletFetch } from '../../utils/coachTablet';
+import ClientWaiver from './ClientWaiver';
 
 const KIOSK_BASE = 'https://app.bestrongagain.com/api/kiosk/';
 
@@ -98,6 +99,9 @@ export default function OneOnOnePickerScreen({ onPick }) {
   );
 
   const [folder, setFolder] = useState(null);   // pinned clients (with .group)
+  // A studio's coach sees the studio's one list (server: studio_list.py) and signs waivers here.
+  const [isStudio, setIsStudio] = useState(false);
+  const [waiverFor, setWaiverFor] = useState(null);  // { name, email, then }
   const [allClients, setAllClients] = useState(null); // search source (lazy)
   const [search, setSearch] = useState('');
   const [err, setErr] = useState('');
@@ -125,7 +129,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
       const r = await tabletFetch(`${KIOSK_BASE}oneonone-folder?coach=${encodeURIComponent(coachCode)}`);
       const d = await r.json();
       if (!r.ok) { setErr(d.error || 'Failed to load clients'); setFolder([]); }
-      else setFolder(d.clients || []);
+      else { setFolder(d.clients || []); setIsStudio(!!d.studio); }
     } catch (e) { setErr(e.message || 'Network error'); setFolder([]); }
   }, [coachCode]);
 
@@ -133,7 +137,10 @@ export default function OneOnOnePickerScreen({ onPick }) {
 
   // Un-pin a client from the 1-on-1 folder (when they're done training here).
   const removeFromFolder = async (c) => {
-    if (!window.confirm(`Remove ${c.name} from your 1-on-1 folder?`)) return;
+    const ask = isStudio
+      ? `Take ${c.name} off the studio's client list? Every trainer and the app lose them. Their workouts and notes stay.`
+      : `Remove ${c.name} from your 1-on-1 folder?`;
+    if (!window.confirm(ask)) return;
     try {
       await tabletFetch(`${KIOSK_BASE}oneonone-folder/remove`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -333,11 +340,13 @@ export default function OneOnOnePickerScreen({ onPick }) {
     // Program is OPTIONAL — in 1-on-1 you often add the person first and build
     // their personalized program after (then group them / assign via ⚙ Program).
     // New 1-on-1 clients auto-pin to the folder; access_code may be empty.
+    let studio = false;
     try {
-      await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
+      const r = await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email, name, access_code: newProgram || null }),
       });
+      studio = !!(await r.json().catch(() => ({}))).studio;
     } catch { /* best-effort */ }
     if (sendInvite) {
       tabletFetch(`${KIOSK_BASE}invite-client`, {
@@ -345,21 +354,27 @@ export default function OneOnOnePickerScreen({ onPick }) {
         body: JSON.stringify({ coach: coachCode, email, name }),
       }).catch(() => {});
     }
-    if (newProgram) {
+    const next = newProgram
       // Program chosen → jump straight into the workout to log it now.
-      onPick({ name, email, code: newProgram }, false);
-    } else {
+      ? () => onPick({ name, email, code: newProgram }, false)
       // No program yet → just pin them and return to the list so they can be
       // grouped / assigned a program once it's built.
-      setAdding(false);
-      setNewName(''); setNewEmail(''); setNewProgram(''); setErr('');
-      loadFolder();
-    }
+      : () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); loadFolder(); };
+    // A studio's client signs the waiver here first, as in the app (Glen, 2026-12-09).
+    if (studio) setWaiverFor({ name, email, then: next });
+    else next();
   };
 
   const ClientRow = ({ c, onClick, right, onRemove, onSwitch, onUngroup }) => (
     <div onClick={onClick} style={styles.row}>
-      <span>{c.name}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        {c.name}
+        {isStudio && c.studio && !c.waiver_at && (
+          <button onClick={(e) => { e.stopPropagation(); setWaiverFor({ name: c.name, email: c.email, then: loadFolder }); }}
+            style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '999px', padding: '3px 10px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+          >Waiver not signed · Sign</button>
+        )}
+      </span>
       {(onRemove || onSwitch || onUngroup) ? (
         <span style={{ display: 'flex', gap: '6px' }}>
           {onSwitch && (
@@ -371,7 +386,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           {onUngroup && (
             <button
               onClick={(e) => { e.stopPropagation(); onUngroup(c); }}
-              style={{ background: 'rgba(99,102,241,0.18)', color: '#c7d2fe', border: '1px solid rgba(99,102,241,0.45)', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              style={{ background: '#eaf1fd', color: '#1d6fe8', border: '1px solid #bcd3f7', borderRadius: '8px', padding: '5px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
             >Ungroup</button>
           )}
           {onRemove && (
@@ -388,6 +403,11 @@ export default function OneOnOnePickerScreen({ onPick }) {
       )}
     </div>
   );
+
+  if (waiverFor) {
+    return <ClientWaiver name={waiverFor.name} email={waiverFor.email}
+      onDone={() => { const then = waiverFor.then; setWaiverFor(null); then && then(); }} />;
+  }
 
   // ── New-client form ──
   if (adding) {
