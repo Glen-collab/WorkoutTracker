@@ -32,11 +32,41 @@ export async function tabletFetch(url, opts = {}) {
   if (res.status === 403) {
     const d = await res.clone().json().catch(() => ({}));
     if (/different coach/i.test(d.error || '')) {
+      // The key is good, the link's code is old: open the key's own coach (Glen, 2026-12-10:
+      // it asked for a password he can't remember). Once only, so it can never loop.
+      const link = new URL(window.location.href);
+      if (d.coach && link.searchParams.get('coach') !== d.coach && !sessionStorage.getItem('bsa-coach-switched')) {
+        sessionStorage.setItem('bsa-coach-switched', '1');
+        link.searchParams.set('coach', d.coach);
+        window.location.replace(link.toString());
+        return res;
+      }
       try { localStorage.removeItem(STORE); } catch { /* nothing saved */ }
       window.dispatchEvent(new Event('bsa-tablet-signin'));
     }
   }
   return res;
+}
+
+// No password needed: an 8-digit code by email, the same sign-in as the app (Glen, 2026-12-10).
+export async function sendTabletCode(email) {
+  const r = await fetch(`${API}/auth/magic-link/request`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase(), want: 'code' }),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not send a code. Try again.');
+}
+
+export async function signInTabletWithCode(email, code) {
+  const post = async (path, body, headers = {}) => {
+    const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Could not sign in. Try again.');
+    return d;
+  };
+  const { token } = await post('/auth/magic-link/code', { email: email.trim().toLowerCase(), code });
+  const { key, code: coach } = await post('/kiosk/tablet-key', {}, { Authorization: `Bearer ${token}` });
+  localStorage.setItem(STORE, key);
+  return coach;
 }
 
 export async function signInTablet(email, password) {
@@ -49,6 +79,7 @@ export async function signInTablet(email, password) {
     return d;
   };
   const { token } = await post('/auth/login', { email: email.trim().toLowerCase(), password });
-  const { key } = await post('/kiosk/tablet-key', {}, { Authorization: `Bearer ${token}` });
+  const { key, code: coach } = await post('/kiosk/tablet-key', {}, { Authorization: `Bearer ${token}` });
   localStorage.setItem(STORE, key);
+  return coach;
 }
