@@ -92,7 +92,7 @@ const styles = {
   },
 };
 
-export default function OneOnOnePickerScreen({ onPick }) {
+export default function OneOnOnePickerScreen() {
   const coachCode = useMemo(
     () => (new URLSearchParams(window.location.search).get('coach') || '').trim().toUpperCase(),
     []
@@ -200,15 +200,13 @@ export default function OneOnOnePickerScreen({ onPick }) {
     );
   }, [allClients, search]);
 
-  const load = (c, isReturning = true) => {
-    // No program assigned yet → can't open a workout; pop the program picker
-    // so the coach assigns one (or builds it) first.
-    if (!c.access_code) { openSwitch(c); return; }
-    onPick({ name: c.name, email: c.email, code: c.access_code, week: c.week, day: c.day }, isReturning);
-  };
+  // Workouts are run in the app now; this screen manages clients and programs only (Glen,
+  // 2026-12-10: "remove the tap on the name to the workout"). A client with no program still
+  // gets the program box when tapped.
+  const load = (c) => { if (!c.access_code) openSwitch(c); };
 
   const pickFromSearch = (c) => {
-    if (folderEmails.has((c.email || '').toLowerCase())) { load(c); return; }
+    if (folderEmails.has((c.email || '').toLowerCase())) { setSearch(''); return; }
     setPendingPin(c);   // offer to keep them in the folder
   };
 
@@ -222,8 +220,8 @@ export default function OneOnOnePickerScreen({ onPick }) {
           body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: c.access_code }),
         });
       } catch { /* best-effort */ }
+      setSearch(''); loadFolder();
     }
-    load(c);
   };
 
   const toggleSel = (email) => setSelected((s) => ({ ...s, [email]: !s[email] }));
@@ -292,9 +290,6 @@ export default function OneOnOnePickerScreen({ onPick }) {
   };
   const memberList = (members) => members.map((m) => ({ name: m.name, email: m.email }));
 
-  // Load the group's shared workout directly (no picker) — log once, email all.
-  const trainGroup = (name, members, code) =>
-    onPick({ name, email: members[0].email, code, groupMembers: memberList(members) }, false);
 
   // Open the program picker to assign / change the group's workout.
   const startGroup = (name, members) => {
@@ -316,7 +311,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, group_name: name, access_code: code }),
       });
-    } catch { /* best-effort — still run this session */ }
+    } catch { setErr('No connection. The program was not changed.'); return; }
     // Give each member their OWN dashboard — same magic-link welcome an
     // individual client gets when paired. So group folks aren't second-class.
     members.forEach((m) => {
@@ -326,8 +321,8 @@ export default function OneOnOnePickerScreen({ onPick }) {
         body: JSON.stringify({ coach: coachCode, email: m.email, name: m.name }),
       }).catch(() => {});
     });
-    setGroupSession(null);
-    trainGroup(name, members, code);
+    setGroupSession(null); setEditMode(false);
+    loadFolder();
   };
 
   // Load program names once so a group row can show "· Strong Again".
@@ -360,12 +355,8 @@ export default function OneOnOnePickerScreen({ onPick }) {
         body: JSON.stringify({ coach: coachCode, email, name }),
       }).catch(() => {});
     }
-    const next = newProgram
-      // Program chosen → jump straight into the workout to log it now.
-      ? () => onPick({ name, email, code: newProgram }, false)
-      // No program yet → just pin them and return to the list so they can be
-      // grouped / assigned a program once it's built.
-      : () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); loadFolder(); };
+    // Pin them and return to the list; the workout is run in the app.
+    const next = () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); loadFolder(); };
     // A studio's client signs the waiver here first, as in the app (Glen, 2026-12-09).
     if (studio) {
       const clear = () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); };
@@ -430,11 +421,6 @@ export default function OneOnOnePickerScreen({ onPick }) {
         </p>
         <p style={styles.sub}>Train {ready.name} in the Be Strong Again app: tap your studio, then their name.</p>
         <button style={styles.primaryBtn} onClick={back}>Done</button>
-        {ready.code && (
-          <button style={styles.linkBtn} onClick={() => { const r = ready; setReady(null); onPick({ name: r.name, email: r.email, code: r.code }, false); }}>
-            Train here on the website instead →
-          </button>
-        )}
       </div></div>
     );
   }
@@ -462,7 +448,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
           Email this client a link to their dashboard
         </label>
-        <button style={styles.primaryBtn} onClick={submitNew}>{newProgram && !isStudio ? 'Start workout' : 'Add client'}</button>
+        <button style={styles.primaryBtn} onClick={submitNew}>Add client</button>
         <button style={styles.linkBtn} onClick={() => { setAdding(false); setErr(''); }}>← Back to client list</button>
       </div></div>
     );
@@ -495,7 +481,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
         </>
       ) : (
         <>
-          <p style={styles.sub}>Tap a client to open their workout and log it.</p>
+          <p style={styles.sub}>Your clients and their programs. Run their workouts in the Be Strong Again app.</p>
           <input
             style={styles.search}
             value={search}
@@ -540,10 +526,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
                               style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
                             >Disband</button>
                           </span>
-                        : <button
-                            onClick={() => (gcode ? trainGroup(name, members, gcode) : startGroup(name, members))}
-                            style={{ background: '#eaf1fd', color: '#1d6fe8', border: '1px solid #bcd3f7', borderRadius: '8px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', letterSpacing: 0 }}
-                          >▶ Train together</button>
+                        : null
                     )}
                   </div>
                   <div style={styles.list}>
@@ -590,7 +573,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
                 {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
               </select>
             )}
-            <button style={styles.primaryBtn} onClick={launchGroup}>Start group workout</button>
+            <button style={styles.primaryBtn} onClick={launchGroup}>Save group program</button>
             <button style={styles.linkBtn} onClick={() => { setGroupSession(null); setErr(''); }}>Cancel</button>
           </div>
         </div>
