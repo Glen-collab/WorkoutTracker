@@ -27,6 +27,15 @@ export function tabletHeaders() {
 export async function tabletFetch(url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...tabletHeaders() } });
   if (res.status === 401) window.dispatchEvent(new Event('bsa-tablet-signin'));
+  // A key saved by a different coach's sign-in (switching accounts on one device) used to
+  // stick with no way out but a red box (Glen, 2026-12-10). Drop it and ask to sign in.
+  if (res.status === 403) {
+    const d = await res.clone().json().catch(() => ({}));
+    if (/different coach/i.test(d.error || '')) {
+      try { localStorage.removeItem(STORE); } catch { /* nothing saved */ }
+      window.dispatchEvent(new Event('bsa-tablet-signin'));
+    }
+  }
   return res;
 }
 
