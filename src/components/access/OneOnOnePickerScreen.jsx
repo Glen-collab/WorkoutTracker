@@ -102,6 +102,9 @@ export default function OneOnOnePickerScreen({ onPick }) {
   // A studio's coach sees the studio's one list (server: studio_list.py) and signs waivers here.
   const [isStudio, setIsStudio] = useState(false);
   const [waiverFor, setWaiverFor] = useState(null);  // { name, email, then }
+  // A new studio client is trained in the app now (Glen, 2026-12-10), so the website stops at
+  // "ready" instead of starting the workout. "Train here instead" keeps the old iPad working.
+  const [ready, setReady] = useState(null);  // { name, email, code, signed }
   const [allClients, setAllClients] = useState(null); // search source (lazy)
   const [search, setSearch] = useState('');
   const [err, setErr] = useState('');
@@ -361,8 +364,10 @@ export default function OneOnOnePickerScreen({ onPick }) {
       // grouped / assigned a program once it's built.
       : () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); loadFolder(); };
     // A studio's client signs the waiver here first, as in the app (Glen, 2026-12-09).
-    if (studio) setWaiverFor({ name, email, then: next });
-    else next();
+    if (studio) {
+      const clear = () => { setAdding(false); setNewName(''); setNewEmail(''); setNewProgram(''); setErr(''); };
+      setWaiverFor({ name, email, then: (signed) => { clear(); setReady({ name, email, code: newProgram, signed }); } });
+    } else next();
   };
 
   const ClientRow = ({ c, onClick, right, onRemove, onSwitch, onUngroup }) => (
@@ -406,7 +411,29 @@ export default function OneOnOnePickerScreen({ onPick }) {
 
   if (waiverFor) {
     return <ClientWaiver name={waiverFor.name} email={waiverFor.email}
-      onDone={() => { const then = waiverFor.then; setWaiverFor(null); then && then(); }} />;
+      onDone={(signed) => { const then = waiverFor.then; setWaiverFor(null); then && then(signed); }} />;
+  }
+
+  if (ready) {
+    const back = () => { setReady(null); loadFolder(); };
+    return (
+      <div style={styles.page}><div style={styles.card}>
+        <div style={styles.brand}>Be Strong Again</div>
+        <h1 style={styles.title}>{ready.name} is ready</h1>
+        <p style={{ ...styles.sub, fontSize: '17px', lineHeight: 1.6 }}>
+          ✓ On your studio's client list<br />
+          {ready.signed ? '✓ Waiver signed' : '✗ Waiver not signed yet'}<br />
+          {ready.code ? `✓ Program: ${programNameByCode[ready.code] || ready.code}` : '✗ No program yet'}
+        </p>
+        <p style={styles.sub}>Train {ready.name} in the Be Strong Again app: tap your studio, then their name.</p>
+        <button style={styles.primaryBtn} onClick={back}>Done</button>
+        {ready.code && (
+          <button style={styles.linkBtn} onClick={() => { const r = ready; setReady(null); onPick({ name: r.name, email: r.email, code: r.code }, false); }}>
+            Train here on the website instead →
+          </button>
+        )}
+      </div></div>
+    );
   }
 
   // ── New-client form ──
@@ -432,7 +459,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
           Email this client a link to their dashboard
         </label>
-        <button style={styles.primaryBtn} onClick={submitNew}>{newProgram ? 'Start workout' : 'Add client'}</button>
+        <button style={styles.primaryBtn} onClick={submitNew}>{newProgram && !isStudio ? 'Start workout' : 'Add client'}</button>
         <button style={styles.linkBtn} onClick={() => { setAdding(false); setErr(''); }}>← Back to client list</button>
       </div></div>
     );
