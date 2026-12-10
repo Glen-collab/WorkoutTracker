@@ -45,6 +45,10 @@ check('3 mile run checked off', run('conditioning', { name: 'Long Run', distance
 check('3 x 1000 m row', run('conditioning', { name: 'Rowing Machine', setsCount: '3', distance: '1000', distanceUnit: 'm' }).meters.row, 3000);
 check('typed 2000 m on a mile target', run('conditioning', { name: 'Rowing Machine', distance: '1', distanceUnit: 'mi' }, { 'null-distance': '2000 m' }).meters.row, 2000);
 check('"400 mi" is really 400 m', run('conditioning', { name: 'Long Run', setsCount: '4', distance: '400', distanceUnit: 'mi' }).meters.run, 1600);
+check('1 mi run, ran 1.25 instead', run('conditioning', { name: 'Run', distance: '1', distanceUnit: 'mi' }, { '0-distance': '1.25', '0-duration': '10:00' }).meters.run, 2012);
+check('4 x 1 km run, ran 1.2 on set 2, the rest as written', run('conditioning', { name: 'Run', setsCount: '4', distance: '1', distanceUnit: 'km' }, { '1-distance': '1.2' }).meters.run, 4200);
+check('3 x 500 m row, only times typed: as written', run('conditioning', { name: 'Rowing Machine', setsCount: '3', distance: '500', distanceUnit: 'm' }, { '0-duration': '1:50', '1-duration': '1:52', '2-duration': '1:55' }).meters.row, 1500);
+check('a 10 min run, stopped at 8', run('conditioning', { name: 'Run', duration: '10', durationUnit: 'min' }, { '0-distance': '1', '0-duration': '8' }).cardio_sec, 480);
 check('carry 3 x 40, no unit saved', run(S, { name: 'Farmers Carry', setsCount: 3, distance: '40' }).meters.carry, 110);
 check('circuit rounds multiply', run('circuit', { name: 'Kettlebell Swing', reps: '10', weight: '50' }, {}, {}, { rounds: '4' }).lifted, 2000);
 check('sets and rounds are not multiplied together', run('circuit', { name: 'Kettlebell Swing', setsCount: '4', reps: '10', weight: '50' }, {}, {}, { rounds: '4' }).lifted, 2000);

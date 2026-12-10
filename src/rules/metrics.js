@@ -118,8 +118,9 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
         const total = convert(got(null, field), unit);
         if (total) return total;
         const each = every((i) => convert(got(i, field), unit));
-        if (each.some(Boolean)) return each.reduce((a, b) => a + b, 0);
         const planned = convert(ex[field], unit);
+        // A set left blank was done as written (the goal box on cardio, Glen 2026-12-10).
+        if (each.some(Boolean)) return each.reduce((a, b) => a + (b || planned), 0);
         // "20 sets of 15 min" on a bike was meant as one ride.
         return field === 'duration' && count > 1 && planned * count > 3 * 3600 ? planned : planned * count;
       };

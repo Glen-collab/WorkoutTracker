@@ -35,14 +35,16 @@ const DISTANCE_LABEL = { m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Mi
 // raw: what the trainer wrote. The library's defaults fill in numbers nobody prescribed.
 function cardioGoal(ex, n, name, raw) {
   const cal = str(raw.calories); const dur = str(raw.duration); const dist = str(raw.distance);
-  const sets = (f) => Array.from({ length: Math.max(n, 1) }, (_, i) => row(n > 1 ? `Set ${i + 1}` : 'Result', f(i)));
-  if (cal && !dur && !dist) return { what: `${cal} cal`, rows: sets((i) => field(i, 'duration', 'Time')) };
-  if (dist && !dur && !cal) return { what: unit(dist, ex.distanceUnit, 'm'), rows: sets((i) => field(i, 'duration', 'Time')) };
+  // A second box holds the goal itself, its number as the gray hint: blank means "did what was
+  // written", a number means more or less (Glen, 2026-12-10: "what if I do more or less ... mileage").
+  const sets = (f, goal, what) => ({ what, rows: Array.from({ length: Math.max(n, 1) }, (_, i) => row(n > 1 ? `Set ${i + 1}` : 'Result', f(i), field(i, goal, what))) });
+  if (cal && !dur && !dist) return sets((i) => field(i, 'duration', 'Time'), 'calories', `${cal} cal`);
+  if (dist && !dur && !cal) return sets((i) => field(i, 'duration', 'Time'), 'distance', unit(dist, ex.distanceUnit, 'm'));
   if (dur && !dist && !cal && CARDIO_NAME.test(name)) {
     const what = unit(dur, ex.durationUnit, 'min');
     return CALORIE_MACHINE.test(name)
-      ? { what, rows: sets((i) => field(i, 'calories', 'Calories')) }
-      : { what, rows: sets((i) => field(i, 'distance', DISTANCE_LABEL[ex.distanceUnit] || 'Distance')) };
+      ? sets((i) => field(i, 'calories', 'Calories'), 'duration', what)
+      : sets((i) => field(i, 'distance', DISTANCE_LABEL[ex.distanceUnit] || 'Distance'), 'duration', what);
   }
   return null;
 }

@@ -304,20 +304,29 @@ export default function ExerciseCard({
   const renderGoalSets = () => (
     <div style={{ marginBottom: '10px' }}>
       {cardioGoal.rows.map((r) => {
-        const f = r.fields[0];
+        const [f, goal] = r.fields;
         const si = parseInt(f.key, 10);
+        // The second box is the goal as written, for doing more or less (Glen, 2026-12-10).
+        const box = (x, placeholder) => (
+          <input
+            key={x.key}
+            type="text"
+            inputMode={x.name === 'duration' ? 'text' : 'decimal'}
+            placeholder={placeholder}
+            aria-label={`${r.label} ${x.name}`}
+            value={getTrack(si, x.name)}
+            onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, x.name, e.target.value)}
+            style={{ ...s.condInput, marginBottom: '6px', flex: 1, minWidth: 0, ...lockStyle }}
+            readOnly={inputLocked}
+          />
+        );
         return (
           <div key={f.key}>
-            <div style={s.setLabel}>{r.label} — {f.hint.toLowerCase()}</div>
-            <input
-              type="text"
-              inputMode={f.name === 'duration' ? 'text' : 'decimal'}
-              placeholder={f.name === 'duration' ? 'Time, like 0:45' : f.hint}
-              value={getTrack(si, f.name)}
-              onChange={(e) => onUpdateTracking(blockIndex, exIndex, si, f.name, e.target.value)}
-              style={{ ...s.condInput, marginBottom: '6px', ...lockStyle }}
-              readOnly={inputLocked}
-            />
+            <div style={s.setLabel}>{r.label} — {f.hint.toLowerCase()}{goal ? `, ${goal.hint}` : ''}</div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {box(f, f.name === 'duration' ? 'Time, like 0:45' : f.hint)}
+              {goal && box(goal, goal.hint)}
+            </div>
           </div>
         );
       })}
