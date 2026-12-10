@@ -266,14 +266,17 @@ export default function OneOnOnePickerScreen({ onPick }) {
     if (!switchProgram) { setErr('Pick a program.'); return; }
     const c = switchClient;
     // Re-pin with the new access_code (upserts on coach+email → swaps program).
+    // Saves and stays on the list: workouts are run in the app now, not the website tracker
+    // (Glen, 2026-12-10: "I don't want that functionality any more").
     try {
-      await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
+      const r = await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: switchProgram }),
       });
-    } catch { /* best-effort — still start the session */ }
-    setSwitchClient(null); setEditMode(false);
-    onPick({ name: c.name, email: c.email, code: switchProgram }, false);  // start the new program fresh
+      if (!r.ok) { setErr((await r.json().catch(() => ({}))).error || 'Could not change the program. Try again.'); return; }
+    } catch { setErr('No connection. The program was not changed.'); return; }
+    setSwitchClient(null); setEditMode(false); setErr('');
+    loadFolder();
   };
 
   // ── Group session: run ONE workout for a whole group, log once, email all ──
@@ -598,7 +601,7 @@ export default function OneOnOnePickerScreen({ onPick }) {
           <div style={styles.modal}>
             <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '6px' }}>Change {switchClient.name}’s program</div>
             <p style={{ fontSize: '13px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
-              Pick a new program for {switchClient.name}. They start it at Week 1, Day 1, and it loads straight to this workout next time.
+              Pick a new program for {switchClient.name}. They start it at Week 1, Day 1. Run the workout in the app.
             </p>
             <div style={styles.fieldLabel}>Program</div>
             {programs === null ? <div style={styles.status}>Loading programs…</div> : (
@@ -607,7 +610,8 @@ export default function OneOnOnePickerScreen({ onPick }) {
                 {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
               </select>
             )}
-            <button style={styles.primaryBtn} onClick={launchSwitch}>Set program &amp; start workout</button>
+            {err && <div style={styles.errorBox}>{err}</div>}
+            <button style={styles.primaryBtn} onClick={launchSwitch}>Save program</button>
             <button style={styles.linkBtn} onClick={() => { setSwitchClient(null); setErr(''); }}>Cancel</button>
           </div>
         </div>
