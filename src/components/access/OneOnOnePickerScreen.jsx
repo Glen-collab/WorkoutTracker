@@ -15,6 +15,21 @@ import ClientWaiver from './ClientWaiver';
 
 const KIOSK_BASE = 'https://app.bestrongagain.com/api/kiosk/';
 
+// The coach's own programs, then the free app download's (server marks them library: true;
+// Glen, 2026-12-11), so a new coach can start a client on one right away.
+function ProgramOptions({ programs }) {
+  const opt = (p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>;
+  const own = programs.filter((p) => !p.library);
+  const free = programs.filter((p) => p.library);
+  if (!free.length) return own.map(opt);
+  return (
+    <>
+      {own.length > 0 && <optgroup label="Your programs">{own.map(opt)}</optgroup>}
+      <optgroup label="Free app programs">{free.map(opt)}</optgroup>
+    </>
+  );
+}
+
 const styles = {
   page: {
     minHeight: '100vh',
@@ -441,7 +456,7 @@ export default function OneOnOnePickerScreen() {
         {programs === null ? <div style={styles.status}>Loading programs…</div> : (
           <select style={styles.search} value={newProgram} onChange={(e) => setNewProgram(e.target.value)}>
             <option value="">No program yet — set later</option>
-            {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
+            <ProgramOptions programs={programs} />
           </select>
         )}
         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 2px 14px', fontSize: '13px', color: 'rgba(20,22,28,0.8)', cursor: 'pointer' }}>
@@ -570,7 +585,7 @@ export default function OneOnOnePickerScreen() {
             {programs === null ? <div style={styles.status}>Loading programs…</div> : (
               <select style={styles.search} value={groupProgram} onChange={(e) => setGroupProgram(e.target.value)}>
                 <option value="">Select a program…</option>
-                {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
+                <ProgramOptions programs={programs} />
               </select>
             )}
             <button style={styles.primaryBtn} onClick={launchGroup}>Save group program</button>
@@ -590,7 +605,7 @@ export default function OneOnOnePickerScreen() {
             {programs === null ? <div style={styles.status}>Loading programs…</div> : (
               <select style={styles.search} value={switchProgram} onChange={(e) => setSwitchProgram(e.target.value)}>
                 <option value="">Select a program…</option>
-                {programs.map((p) => <option key={p.access_code} value={p.access_code}>{p.name} ({p.access_code})</option>)}
+                <ProgramOptions programs={programs} />
               </select>
             )}
             {err && <div style={styles.errorBox}>{err}</div>}
