@@ -570,7 +570,11 @@ export default function OneOnOnePickerScreen() {
               <button style={styles.ghostBtn} onClick={() => setEditMode((v) => !v)}>{editMode ? '✓ Done' : '✏️ Edit'}</button>
             )}
           </div>
-          {editMode && <p style={{ ...styles.sub, color: '#1d6fe8', marginTop: '10px' }}>“⚙ Program” = switch a client's program · “Ungroup”/“Disband” = take someone out of a group (they stay a client) · “Remove” = unpin entirely (keeps their program).</p>}
+          {/* Plain words, and the group line only when there's a group (Glen, 2026-12-11: "coding words"). */}
+          {editMode && <p style={{ ...styles.sub, color: '#1d6fe8', marginTop: '10px' }}>
+            Program: change what they're training. Remove: take them off your list. Their workouts and program are kept.
+            {groups.length > 0 && ' Ungroup or Disband: they train on their own again, still your client.'}
+          </p>}
         </>
       )}
 
