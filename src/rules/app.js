@@ -62,9 +62,14 @@ export function weightText(v) {
 }
 
 export function cardioGoalFor(raw, ex, n, inStrength) {
-  if (inStrength && (ex.isPercentageBased || ex.weight || !(str(raw.calories) || CARDIO_NAME.test(str(raw.name))))) return null;
-  return cardioGoal(ex, n, str(raw.name), raw);
+  // A swap is judged by what was swapped in and the amount the swap set, not the coach's exercise.
+  const w = raw.swappedName ? { name: str(raw.swappedName), calories: '', duration: str(ex.duration), distance: str(ex.distance) } : raw;
+  if (inStrength && (ex.isPercentageBased || ex.weight || !(str(w.calories) || CARDIO_NAME.test(str(w.name))))) return null;
+  return cardioGoal(ex, n, str(w.name), w);
 }
+
+// Is this a cardio machine or a run? The swap screen starts a ski erg on time (Glen, 2026-12-11).
+export const cardioName = (json) => String(CARDIO_NAME.test(str(JSON.parse(json).name)));
 
 // The max a percentage lift runs off, by the names the app and the website keep: bench, squat, deadlift, clean.
 const MAX_KEYS = { bench: 'bench', squat: 'squat', deadlift: 'deadlift', clean: 'clean', powerClean: 'clean' };
@@ -137,7 +142,7 @@ function strengthRows(raw, ex, maxes, last) {
   const n = pcts.length && ex.isPercentageBased ? pcts.length : count;
   const reps = str(ex.reps) || str(ex.repsPerSet?.[0]);
   // "65 lbs each arm": the side goes with the weight, so nobody wonders if it's both together.
-  const side = weightSide({ ...ex, name: str(raw.name) });
+  const side = weightSide({ ...ex, name: str(raw.swappedName) || str(raw.name) });
   const sided = side && /^\d+(\.\d+)?$/.test(str(ex.weight));
   const repsTail = sided && side !== 'in each hand' ? '' : tail;
   return { needsMax,
@@ -151,6 +156,7 @@ function strengthRows(raw, ex, maxes, last) {
 
 function prepareExercise(raw, index, type, ctx) {
   const ex = normalizeExercise(raw, raw);
+  if (raw.swappedName) ex.name = str(raw.swappedName);   // its boxes go by what's being done
   const strength = STRENGTH.includes(type);
   let target; let rows = []; let needsMax = '';
   if (raw.isUserDefined) {
@@ -168,7 +174,7 @@ function prepareExercise(raw, index, type, ctx) {
     target = join([`${plural(n, 'sprint')} of ${ex.sprintDistance}`, str(ex.targetPct) && `${str(ex.targetPct).replace('%', '')}% effort`, goal && `goal ${goal}`]);
     rows = Array.from({ length: n }, (_, i) => row(`Sprint ${i + 1}`, field(i, 'sprintTime', 'Time')));
   } else if (strength) {
-    ({ target, rows, needsMax } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[str(raw.name).toLowerCase()]));
+    ({ target, rows, needsMax } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[(str(raw.swappedName) || str(raw.name)).toLowerCase()]));
   } else {
     const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
     const cardio = ['conditioning', 'cardio', 'movement'].includes(type);
@@ -200,7 +206,10 @@ function prepareExercise(raw, index, type, ctx) {
   const name = str(raw.swappedName) || str(raw.name) || 'Exercise';
   const library = ctx.videos?.[str(raw.name).toLowerCase()];
   return {
-    index, name, target: str(target), rows, needsMax: needsMax || '', each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name: str(raw.name) }),
+    index, name, target: str(target), rows, needsMax: needsMax || '', each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name }),
+    // What the swap screen starts from: this exercise as it stands now.
+    amount: { sets: String(parseInt(ex.setsCount) || (typeof ex.sets === 'number' ? ex.sets : 0) || ''), reps: str(ex.reps) || str(ex.repsPerSet?.[0]),
+      duration: str(ex.duration), durationUnit: str(ex.durationUnit), distance: str(ex.distance), distanceUnit: str(ex.distanceUnit) },
     // What the coach wrote, when the client has swapped it for something else.
     from: raw.swappedName ? str(raw.name) : '', prescribed: str(raw.name),
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),

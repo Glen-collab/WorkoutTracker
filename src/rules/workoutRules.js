@@ -7,7 +7,8 @@ import { computeTargetTime } from '../utils/sprintTargets';
 import { swapApplies } from './swaps';
 
 // Builder format -> the flat shape everything else reads.
-export function normalizeExercise(exercise, { swappedName, swappedSets, swappedReps } = {}) {
+export function normalizeExercise(exercise, { swappedName, swappedSets, swappedReps, swappedDuration, swappedDurationUnit,
+  swappedDistance, swappedDistanceUnit } = {}) {
   const ex = applyExerciseDefaults({ ...exercise });
   // Toggling "Enable %" back OFF in the builder leaves the per-set rows
   // behind, so a 3x15 accessory can still carry one orphaned
@@ -36,19 +37,25 @@ export function normalizeExercise(exercise, { swappedName, swappedSets, swappedR
     ex.setsCount = ex.sets.length;
     ex.sets = ex.sets.length;
   }
-  // A swap with a sets/reps override runs the substituted movement as a plain
-  // sets × reps the client fills in — NOT the original's %1RM scheme (they're
-  // doing a different lift). Drop the percentage/per-set structure so the
-  // non-percentage renderer takes over with the new numbers.
-  if (swappedName && (swappedReps || swappedSets)) {
+  // A swapped-in exercise is a different movement: never the original's weight, %1RM scheme,
+  // drop sets or calories (Glen, 2026-12-11: "it was the same weights as the last exercise").
+  // It runs as plain sets of what the swap says: reps, a time or a distance. A swap with no
+  // amount (older ones) keeps the original's set count and reps.
+  if (swappedName) {
     const cnt = parseInt(swappedSets, 10)
       || (typeof ex.sets === 'number' ? ex.sets : parseInt(ex.setsCount)) || 3;
-    ex.setsCount = cnt;
-    ex.sets = cnt;
-    if (swappedReps) ex.reps = swappedReps;
-    ex.repsPerSet = null;
-    ex.percentages = null;
-    ex.isPercentageBased = false;
+    const reps = String(ex.reps ?? '').trim() || String(ex.repsPerSet?.[0] ?? '').trim();
+    Object.assign(ex, { setsCount: cnt, sets: cnt, repsPerSet: null, percentages: null, isPercentageBased: false,
+      weight: '', bodyweightPct: '', calories: '', qualifier: '', dropPercentages: null, dropRepsPerSet: null,
+      stripPercentages: null, stripRepsPerSet: null, reps });
+    const s = (v) => String(v ?? '').trim();
+    if (s(swappedDuration)) {
+      Object.assign(ex, { duration: s(swappedDuration), durationUnit: s(swappedDurationUnit) || 'sec', distance: '', reps: '' });
+    } else if (s(swappedDistance)) {
+      Object.assign(ex, { distance: s(swappedDistance), distanceUnit: s(swappedDistanceUnit) || 'm', duration: '', reps: '' });
+    } else if (s(swappedReps)) {
+      Object.assign(ex, { reps: s(swappedReps), duration: '', distance: '' });
+    }
   }
   return ex;
 }
@@ -65,6 +72,10 @@ export function applySwaps(blocks, swaps, week, day) {
         if (s.video) ex.swappedVideo = s.video;
         if (s.sets) ex.swappedSets = String(s.sets);
         if (s.reps) ex.swappedReps = String(s.reps);
+        // How much of it: a time or a distance instead of reps (Glen, 2026-12-11).
+        for (const k of ['duration', 'durationUnit', 'distance', 'distanceUnit']) {
+          if (s[k]) ex[`swapped${k[0].toUpperCase()}${k.slice(1)}`] = String(s[k]);
+        }
       }
     }
   }
@@ -85,7 +96,10 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
         // to 0 (which would log zero sets for the exercise).
         // Count the rows the screen shows: setsCount can be older than sets[], and
         // the client's last set was lost.
-        const shown = normalizeExercise(ex, ex).sets;
+        const norm = normalizeExercise(ex, ex);
+        const shown = norm.sets;
+        // A swap is a different movement: the original's weights and reps are not what was done.
+        const swappedIn = !!ex.swappedName;
         const setsCount = (typeof shown === 'number' && shown > 0)
           ? shown
           : (parseInt(ex.setsCount) || (Array.isArray(ex.sets) ? ex.sets.length : parseInt(ex.sets)) || 1);
@@ -96,7 +110,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           if (m && +m[1] === blockIndex && +m[2] === exIndex && v) extraRows[m[3]] = v;
         }
         // 1-on-1: an untouched pre-filled reps box logs the prescribed reps.
-        const prescribedReps = String(ex.reps || ex.repsPerSet?.[0] || '').match(/\d+/)?.[0] || '';
+        const prescribedReps = String((swappedIn ? norm.reps : ex.reps || ex.repsPerSet?.[0]) || '').match(/\d+/)?.[0] || '';
 
         // Build flat weights[] and actualReps[] arrays from tracking data
         const weights = [];
@@ -112,18 +126,19 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           distances.push(trackingData[`${blockIndex}-${exIndex}-${si}-distance`] || '');
           calorieSets.push(trackingData[`${blockIndex}-${exIndex}-${si}-calories`] || '');
           // Fall back to preset weight from sets array
-          const presetWeight = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].weight || '') : '';
-          const presetReps = Array.isArray(ex.sets) && ex.sets[si] ? (ex.sets[si].reps || '') : '';
-          const repsPerSet = ex.repsPerSet?.[si] ? String(ex.repsPerSet[si]).match(/\d+/)?.[0] || '' : '';
+          const preset = !swappedIn && Array.isArray(ex.sets) && ex.sets[si] ? ex.sets[si] : {};
+          const presetWeight = preset.weight || '';
+          const presetReps = preset.reps || '';
+          const repsPerSet = !swappedIn && ex.repsPerSet?.[si] ? String(ex.repsPerSet[si]).match(/\d+/)?.[0] || '' : '';
           // A trainer ran it: an empty weight box was the builder's weight it showed (Glen, 2026-12-08),
           // as with reps. Body weight is not a weight to log.
-          const shownWeight = isOneOnOne && !ex.isPercentageBased && !/^(bw|bwt|bw\.|body ?weight|body ?wt\.?)$/i.test(String(ex.weight || '').trim()) ? (ex.weight || '') : '';
+          const shownWeight = isOneOnOne && !swappedIn && !ex.isPercentageBased && !/^(bw|bwt|bw\.|body ?weight|body ?wt\.?)$/i.test(String(ex.weight || '').trim()) ? (ex.weight || '') : '';
           weights.push(trackedWeight || presetWeight || shownWeight || '');
           // A trainer ran it: an empty box was the reps the box SHOWED (repsPerSet, else reps), never a
           // hidden scheme's (Glen, 2026-12-08: shown 3 x 15, logged 10, 10, 8 from a "10-10-8-8" left in the program).
           actualReps.push(trackedReps || (isOneOnOne ? (repsPerSet || prescribedReps || presetReps) : presetReps) || '');
           // Track prescribed weights for comparison
-          if (ex.isPercentageBased && ex.percentages?.[si] && maxes) {
+          if (!swappedIn && ex.isPercentageBased && ex.percentages?.[si] && maxes) {
             const baseMax = ex.baseMax || 'bench';
             const oneRM = maxes[baseMax] || 0;
             if (oneRM > 0) {
@@ -132,7 +147,7 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
               prescribedWeights.push('');
             }
           } else {
-            prescribedWeights.push(presetWeight || ex.weight || '');
+            prescribedWeights.push(swappedIn ? '' : presetWeight || ex.weight || '');
           }
         }
 
@@ -162,38 +177,38 @@ export function buildWorkoutData({ program, week, day, trackingData, recommendat
           customWeight: trackingData[`${blockIndex}-${exIndex}-null-weight`] || '',
           customInterval: trackingData[`${blockIndex}-${exIndex}-null-interval`] || '',
           sets: setsCount,
-          targetReps: ex.reps || '',
+          targetReps: (swappedIn ? norm.reps : ex.reps) || '',
           actualReps,
           weights,
           prescribedWeights,
           durations,
           distances,
           extraRows,
-          isPercentageBased: !!ex.isPercentageBased,
-          percentages: ex.percentages || [],
-          repsPerSet: ex.repsPerSet || [],
+          isPercentageBased: !!(swappedIn ? norm : ex).isPercentageBased,
+          percentages: (swappedIn ? norm : ex).percentages || [],
+          repsPerSet: (swappedIn ? norm : ex).repsPerSet || [],
           scheme: ex.schemeName || ex.scheme || '',
           // Fall back to the arrow stored in trackingData (set via tap OR
           // restored from a reopened log) so a re-log never drops the arrow.
           recommendation: recommendations[`${blockIndex}-${exIndex}`]
             || trackingData[`rec-${blockIndex}-${exIndex}`] || null,
           // Conditioning/cardio fields
-          targetDuration: ex.duration || '',
-          targetDistance: ex.distance || '',
+          targetDuration: (swappedIn ? norm : ex).duration || '',
+          targetDistance: (swappedIn ? norm : ex).distance || '',
           targetSpeed: ex.speed || '',
           targetIncline: ex.incline || '',
           targetIntensity: ex.intensity || '',
           actualDuration: trackedDuration,
           actualDistance: trackedDistance,
-          durationUnit: ex.durationUnit || 'min',
-          distanceUnit: ex.distanceUnit || 'mi',
+          durationUnit: (swappedIn ? norm : ex).durationUnit || 'min',
+          distanceUnit: (swappedIn ? norm : ex).distanceUnit || 'mi',
           speedUnit: ex.speedUnit || 'mph',
           completed: isCompleted,
-          bodyweightPct: ex.bodyweightPct || '',
+          bodyweightPct: (swappedIn ? norm : ex).bodyweightPct || '',
           dumbbells: ex.dumbbells || '',
-          calories: ex.calories || '',
+          calories: (swappedIn ? norm : ex).calories || '',
           calorieSets,
-          qualifier: ex.qualifier || '',
+          qualifier: (swappedIn ? norm : ex).qualifier || '',
           notes: ex.notes || '',
           clientNote: trackingData[`${blockIndex}-${exIndex}-null-note`] || '',
           // RPE: what the coach prescribed vs what the athlete reported —
