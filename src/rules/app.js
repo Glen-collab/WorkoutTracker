@@ -7,6 +7,7 @@ import { dumbbells, weightFactor, weightSide } from './exerciseFacts';
 import { defaultUnits, metricsFromLog, plannedStats, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 import { swapChoices, swapLastWeek } from './swaps';
+import { getExerciseDefaults } from '../data/exerciseDefaults';
 
 const STRENGTH = ['straight-set', 'superset', 'triset'];
 const str = (v) => (v == null || v === false ? '' : String(v).trim());
@@ -71,6 +72,37 @@ export function cardioGoalFor(raw, ex, n, inStrength) {
 // Is this a cardio machine or a run? The swap screen starts a ski erg on time (Glen, 2026-12-11).
 export const cardioName = (json) => String(CARDIO_NAME.test(str(JSON.parse(json).name)));
 
+// Where the swap screen starts for the exercise swapped in (Glen, 2026-12-12: "choose what it says
+// but if we can't then distance for sure"): a cardio machine on time (as before); else the library's
+// usual amount; else distance for a sled, prowler or carry; else '' and the coach's numbers stay.
+const SLED_OR_CARRY = /sled|prowler|carry|carries|yoke|farmer/i;
+export function swapStart(json) {
+  const name = str(JSON.parse(json).name);
+  const d = getExerciseDefaults(name);
+  const out = (measure, a = {}) => JSON.stringify({ measure, sets: str(d.setsCount), reps: '', duration: '', durationUnit: '', distance: '', distanceUnit: '', ...a });
+  // A cardio machine or a run keeps starting on time (Glen, 2026-12-11), whatever the library says.
+  if (CARDIO_NAME.test(name)) return out('time', { duration: str(d.duration), durationUnit: str(d.durationUnit) || 'min' });
+  if (str(d.distance) && (SLED_OR_CARRY.test(name) || !str(d.duration))) return out('distance', { distance: str(d.distance), distanceUnit: str(d.distanceUnit) });
+  if (str(d.duration)) return out('time', { duration: str(d.duration), durationUnit: str(d.durationUnit) });
+  if (str(d.reps)) return out('reps', { reps: str(d.reps) });
+  if (SLED_OR_CARRY.test(name)) return out('distance', { distanceUnit: 'yd' });
+  return out('');
+}
+
+// A swap in a block with no per-set boxes (a circuit, AMRAP, EMOM), or reps or time where the
+// cardio boxes don't fit: one box for what the swap screen picked, its number as the hint
+// (Glen, 2026-12-12: Lunge Matrix -> Prowler in a circuit left nothing to fill in).
+// A measure picked with its number left blank still gets its box, the unit as the hint.
+function swapBox(raw, ex, units) {
+  const dur = str(ex.duration), far = str(ex.distance), reps = str(ex.reps);
+  if (far) return row('Distance', field(0, 'distance', unit(far, ex.distanceUnit, units.distance)));
+  if (dur) return row('Time', field(0, 'duration', unit(dur, ex.durationUnit, units.time)));
+  if (str(raw.swappedDistanceUnit)) return row('Distance', field(0, 'distance', str(raw.swappedDistanceUnit)));
+  if (str(raw.swappedDurationUnit)) return row('Time', field(0, 'duration', str(raw.swappedDurationUnit)));
+  if (reps) return row('Reps', field(0, 'reps', reps));
+  return null;
+}
+
 // The max a percentage lift runs off, by the names the app and the website keep: bench, squat, deadlift, clean.
 const MAX_KEYS = { bench: 'bench', squat: 'squat', deadlift: 'deadlift', clean: 'clean', powerClean: 'clean' };
 function maxKey(name, base) {
@@ -100,6 +132,12 @@ function strengthRows(raw, ex, maxes, last) {
         ...(ex.weight && !isBodyWeight(ex.weight) ? [field(i, 'weight', ex.weight)] : []),
         field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
     };
+  }
+  // A swap with distance or time picked and the number left blank: a box per set for it.
+  const blank = raw.swappedName && !ex.reps && (str(raw.swappedDistanceUnit) ? 'distance' : str(raw.swappedDurationUnit) ? 'duration' : '');
+  if (blank) {
+    const u = str(blank === 'distance' ? raw.swappedDistanceUnit : raw.swappedDurationUnit);
+    return { target: `${plural(count, 'set')}${tail}`, rows: each(count, (i) => [row(`Set ${i + 1}`, field(i, blank, u))]) };
   }
   if (isFunctional(ex.name)) {
     const what = join([str(ex.reps) && `${str(ex.reps)} reps`, unit(ex.duration, ex.durationUnit, 'sec')]);
@@ -186,8 +224,11 @@ function prepareExercise(raw, index, type, ctx) {
       str(ex.calories) && `${str(ex.calories)} cal`,
     ]);
     const goal = cardio ? cardioGoalFor(raw, ex, n, false) : null;
+    const picked = raw.swappedName ? swapBox(raw, ex, units) : null;
     if (goal) {
       rows = goal.rows;
+    } else if (picked) {
+      rows = [picked];
     } else if (cardio) {
       // Both boxes always: a 3 mile run has a time, and a 20 minute row has a distance.
       // The unit is the label, so it's still there while they type.

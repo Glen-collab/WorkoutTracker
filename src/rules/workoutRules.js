@@ -55,6 +55,11 @@ export function normalizeExercise(exercise, { swappedName, swappedSets, swappedR
       Object.assign(ex, { distance: s(swappedDistance), distanceUnit: s(swappedDistanceUnit) || 'm', duration: '', reps: '' });
     } else if (s(swappedReps)) {
       Object.assign(ex, { reps: s(swappedReps), duration: '', distance: '' });
+    } else if (s(swappedDistanceUnit)) {
+      // Distance picked, number left blank to fill in as they go: not the original's reps.
+      Object.assign(ex, { distance: '', distanceUnit: s(swappedDistanceUnit), duration: '', reps: '' });
+    } else if (s(swappedDurationUnit)) {
+      Object.assign(ex, { duration: '', durationUnit: s(swappedDurationUnit), distance: '', reps: '' });
     }
   }
   return ex;

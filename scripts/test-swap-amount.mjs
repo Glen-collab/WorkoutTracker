@@ -1,7 +1,7 @@
 // A swap says how much: reps, a time or a distance, and never carries the old weight (Glen, 2026-12-11:
 // "it was the same weights as the last exercise ... If I could choose time distance reps sets").
 // Run: npx esbuild scripts/test-swap-amount.mjs --bundle --platform=node --format=esm --outfile=/tmp/s.mjs && node /tmp/s.mjs
-import { prepare, log, cardioName } from '../src/rules/app.js';
+import { prepare, log, cardioName, swapStart } from '../src/rules/app.js';
 let bad = 0; const check = (l, ok, got) => { console.log((ok ? 'PASS ' : 'FAIL ') + l + (ok ? '' : ` (${JSON.stringify(got)})`)); bad += ok ? 0 : 1; };
 
 const day = (type, ex, swap, extra = {}) => {
@@ -62,5 +62,47 @@ check('ski erg: target 2 min, calories logged', e.targetDuration === '2' && e.du
 
 check('ski erg and a run are cardio', cardioName(JSON.stringify({ name: 'Ski Erg' })) === 'true' && cardioName(JSON.stringify({ name: 'Treadmill Run' })) === 'true');
 check('a DB row and a crunch are not', cardioName(JSON.stringify({ name: 'DB Row' })) === 'false' && cardioName(JSON.stringify({ name: 'Crunch' })) === 'false');
+
+// Lunge Matrix -> Prowler in a circuit (Glen, 2026-12-12: nothing to fill in after the swap).
+const lunge = { name: 'Dumbbell Lunge Matrix', reps: '10', weight: '20' };
+({ ex } = day('circuit', lunge, { name: 'Prowler', sets: '1', distance: '40', distanceUnit: 'yd' }));
+check('circuit, prowler for distance: a distance box, 40 yd as the hint', JSON.stringify(boxes(ex)) === '["Distance:distance=40 yd"]', boxes(ex));
+check('...and not the lunge\'s 20 lb weight box', !boxes(ex).some((b) => b.includes('weight')), boxes(ex));
+({ ex } = day('circuit', lunge, { name: 'Prowler', sets: '1', reps: '10' }));
+check('circuit, prowler for reps: a reps box', JSON.stringify(boxes(ex)) === '["Reps:reps=10"]', boxes(ex));
+({ ex } = day('circuit', lunge, { name: 'Prowler', sets: '1', duration: '30', durationUnit: 'sec' }));
+check('circuit, prowler for time: a time box', JSON.stringify(boxes(ex)) === '["Time:duration=30 sec"]', boxes(ex));
+({ ex } = day('amrap', lunge, { name: 'Prowler', sets: '1', distance: '20', distanceUnit: 'yd' }));
+check('amrap too', JSON.stringify(boxes(ex)) === '["Distance:distance=20 yd"]', boxes(ex));
+({ ex } = day('conditioning', lunge, { name: 'Prowler', sets: '4', reps: '10' }));
+check('conditioning, prowler for reps: a reps box, not minutes and meters', JSON.stringify(boxes(ex)) === '["Reps:reps=10"]', boxes(ex));
+({ ex } = day('conditioning', lunge, { name: 'Prowler', sets: '4', distance: '40', distanceUnit: 'yd' }));
+check('conditioning, prowler for distance: unchanged, a time box per set with 40 yd as the goal', boxes(ex).length === 4 && boxes(ex)[0] === 'Set 1:duration=Time+distance=40 yd', boxes(ex));
+({ ex } = day('circuit', lunge));
+check('the circuit without a swap: still only the weight box', JSON.stringify(boxes(ex)) === '["Weight:weight=20"]', boxes(ex));
+e = logged('circuit', lunge, { name: 'Prowler', sets: '1', distance: '40', distanceUnit: 'yd' }, { '0-0-0-distance': '50' });
+check('circuit prowler: 50 yd typed is logged', e.distances[0] === '50' || e.distance === '50', [e.distances, e.distance]);
+e = logged('circuit', lunge, { name: 'Prowler', sets: '1', reps: '10' });
+check('circuit prowler, trainer, untouched reps box: 10 logged', e.actualReps[0] === '10', e.actualReps);
+
+({ ex } = day('circuit', lunge, { name: 'Prowler', sets: '1', distance: '', distanceUnit: 'yd' }));
+check('circuit, distance picked but left blank: a distance box (yd), not the lunge\'s 10 reps', JSON.stringify(boxes(ex)) === '["Distance:distance=yd"]', boxes(ex));
+check('...and the line under the name doesn\'t say 10 reps', !/reps/.test(ex.target), ex.target);
+({ ex } = day('straight-set', bench, { name: 'Sled Push', sets: '4', distance: '', distanceUnit: 'yd' }));
+check('strength block, distance left blank: a distance box per set (yd), no bench reps', JSON.stringify(boxes(ex)) === JSON.stringify(['Set 1:distance=yd', 'Set 2:distance=yd', 'Set 3:distance=yd', 'Set 4:distance=yd']), boxes(ex));
+e = logged('straight-set', bench, { name: 'Sled Push', sets: '2', distance: '', distanceUnit: 'yd' }, { '0-0-0-distance': '40', '0-0-1-distance': '30' });
+check('...the yards typed are logged per set, no bench reps', JSON.stringify(e.distances) === '["40","30"]' && e.actualReps.every((r) => !r), [e.distances, e.actualReps]);
+
+// Where the swap screen starts: what the library says, else distance for a sled or carry.
+const start = (name) => JSON.parse(swapStart(JSON.stringify({ name })));
+check('prowler (not in the library) starts on distance, yards', start('Prowler').measure === 'distance' && start('Prowler').distanceUnit === 'yd', start('Prowler'));
+check('sled push starts on its usual 4 x 40 yd', JSON.stringify([start('Sled Push').measure, start('Sled Push').sets, start('Sled Push').distance, start('Sled Push').distanceUnit]) === '["distance","4","40","yd"]', start('Sled Push'));
+check('dumbbell farmer carry (distance and time in the library) starts on distance', start('Dumbbell Farmer Carry').measure === 'distance', start('Dumbbell Farmer Carry'));
+check('rowing machine still starts on time (Glen, 2026-12-11)', start('Rowing Machine').measure === 'time', start('Rowing Machine'));
+check('stationary bike starts on its usual 15 min', start('Stationary Bike').measure === 'time' && start('Stationary Bike').duration === '15', start('Stationary Bike'));
+check('box jumps start on 3 x 5', start('Box Jumps').measure === 'reps' && start('Box Jumps').reps === '5' && start('Box Jumps').sets === '3', start('Box Jumps'));
+check('ski erg still starts on time, though the library says 1000 m', start('Ski Erg').measure === 'time', start('Ski Erg'));
+check('a treadmill run (not in the library) starts on time', start('Treadmill Run').measure === 'time', start('Treadmill Run'));
+check('a lift with nothing in the library: no say, the coach\'s numbers stay', start('Dumbbell Bench Press').measure === '', start('Dumbbell Bench Press'));
 
 console.log(bad + ' failed');
