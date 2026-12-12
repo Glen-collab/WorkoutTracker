@@ -134,7 +134,9 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const kind = ex.sprintDistance ? 'sprint' : distanceKind(name, type);
       const machine = num(ex.calories) || (/cal/i.test(str(ex.reps)) ? num(ex.reps) : 0);
       add(meters, kind, far);
-      if (CARDIO.includes(type)) {
+      // A Movement block (speed, agility, golf drills) is cardio only when it covers ground: sprints,
+      // shuttles. Rotation drills and the like with just a time are not (Glen, 2026-12-12, choice B).
+      if (CARDIO.includes(type) && (type !== 'movement' || far > 0 || times.some(Boolean))) {
         const secs = seconds || times.reduce((a, b) => a + b, 0);
         t.cardio_sec += secs;
         cardioMin += secs / 60 || far / (PACE[kind] || 160);

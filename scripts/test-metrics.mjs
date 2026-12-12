@@ -52,6 +52,9 @@ check('a 10 min run, stopped at 8', run('conditioning', { name: 'Run', duration:
 check('carry 3 x 40, no unit saved', run(S, { name: 'Farmers Carry', setsCount: 3, distance: '40' }).meters.carry, 110);
 check('circuit rounds multiply', run('circuit', { name: 'Kettlebell Swing', reps: '10', weight: '50' }, {}, {}, { rounds: '4' }).lifted, 2000);
 check('sets and rounds are not multiplied together', run('circuit', { name: 'Kettlebell Swing', setsCount: '4', reps: '10', weight: '50' }, {}, {}, { rounds: '4' }).lifted, 2000);
+check('movement with only a time is not cardio (golf drills)', run('movement', { name: 'Med Ball Rotation', duration: '60', durationUnit: 'sec', setsCount: 3 }).cardio_sec, 0);
+check('movement covering ground is cardio (shuttles)', run('movement', { name: 'Shuttle Run', distance: '20', distanceUnit: 'yd', duration: '30', durationUnit: 'sec' }).cardio_sec, 30);
+check('conditioning with only a time is still cardio', run('conditioning', { name: 'Bike', duration: '10', durationUnit: 'min' }).cardio_sec, 600);
 check('warm-up is checked off, not work', run('warmup', { name: 'Bike', duration: '5', durationUnit: 'min' }).cardio_sec, 0);
 check('50 minutes at effort 7', run(S, chin, {}, { minutes: 50, effort: 7 }).load, 350);
 const db = (name, ex = {}) => run(S, { name, setsCount: 1, reps: '10', weight: '50', ...ex }).lifted;
