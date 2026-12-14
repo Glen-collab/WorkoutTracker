@@ -10,6 +10,8 @@ import { normalizeExercise } from './workoutRules';
 
 const CARDIO = ['cardio', 'conditioning', 'movement'];
 const EASY = ['warmup', 'mobility', 'cooldown'];
+// A cardio machine or a run by name. Whole words: "Crunch" has "run" in it and "DB Row" is a lift.
+export const CARDIO_NAME = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*|rower|rowing|erg|run|running|treadmill|jog\w*|swim\w*|elliptical|stair ?(climber|master|mill))\b/i;
 const METERS = { m: 1, yd: 0.9144, ft: 0.3048, km: 1000, mi: 1609.344 };
 const SECONDS = { sec: 1, min: 60, hr: 3600 };
 
@@ -98,7 +100,6 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
   (blocks || []).forEach((block, bi) => {
     const type = block.type || 'straight-set';
     if (type === 'theme') return;
-    const units = defaultUnits(type);
     (Array.isArray(block.exercises) ? block.exercises : []).forEach((raw, ei) => {
       t.planned += 1;
       if (!tracking[`complete-${bi}-${ei}`]) return;
@@ -107,6 +108,12 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const ex = normalizeExercise(raw, raw);
       const swapped = got(null, 'swapped_exercise') || str(raw.swappedName);
       const name = got(null, 'custom_name') || swapped || str(raw.name);
+      // A rower or bike inside a superset or tri-set is cardio too (Glen, 2026-12-14: Debbie's row in
+      // a tri-set didn't count). Its time reads in minutes, as its card shows it. Sleds and carries aren't.
+      const machine = !CARDIO.includes(type) && !EASY.includes(type) && CARDIO_NAME.test(name) && distanceKind(name, 'conditioning') !== 'carry';
+      const cardio = CARDIO.includes(type) || machine;
+      const as = machine ? 'conditioning' : type;   // how its time, distance and kind are read
+      const units = defaultUnits(as);
       const written = (typeof ex.sets === 'number' && ex.sets > 0 ? ex.sets : 0) || parseInt(ex.setsCount) || parseInt(ex.sets) || 1;
       const count = parseInt(got(0, 'sets')) || parseInt(got(null, 'sets')) || (written > 1 ? written : (type === 'circuit' && parseInt(block.rounds)) || 1);
       const sides = repFactor(ex);
@@ -130,18 +137,18 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       if (ex.sprintDistance) far = toMeters(ex.sprintDistance, 'yd') * (times.filter(Boolean).length || count);
       if (EASY.includes(type)) { easy += 1; return; } // counts as done, not as work
       // 31 miles in 27 minutes is a typo, and there's no telling which number is right.
-      if (seconds && distanceKind(name, type) === 'run' && far / (seconds / 60) > 450) far = 0;
-      const kind = ex.sprintDistance ? 'sprint' : distanceKind(name, type);
-      const machine = num(ex.calories) || (/cal/i.test(str(ex.reps)) ? num(ex.reps) : 0);
+      if (seconds && distanceKind(name, as) === 'run' && far / (seconds / 60) > 450) far = 0;
+      const kind = ex.sprintDistance ? 'sprint' : distanceKind(name, as);
+      const onMachine = num(ex.calories) || (/cal/i.test(str(ex.reps)) ? num(ex.reps) : 0);
       add(meters, kind, far);
       // A Movement block (speed, agility, golf drills) is cardio only when it covers ground: sprints,
       // shuttles. Rotation drills and the like with just a time are not (Glen, 2026-12-12, choice B).
-      if (CARDIO.includes(type) && (type !== 'movement' || far > 0 || times.some(Boolean))) {
+      if (cardio && (type !== 'movement' || far > 0 || times.some(Boolean))) {
         const secs = seconds || times.reduce((a, b) => a + b, 0);
         t.cardio_sec += secs;
         cardioMin += secs / 60 || far / (PACE[kind] || 160);
         // The machine's own count when that's the goal ("15 cal"), otherwise the estimate.
-        t.calories += !secs && !far && machine ? machine * count : cardioCalories(name, kind, secs, far, kg);
+        t.calories += !secs && !far && onMachine ? onMachine * count : cardioCalories(name, kind, secs, far, kg);
       } else if (!far) t.hold_sec += seconds * sides;
       const core = CORE.test(name) || ['core', 'abs'].includes(type);
 
@@ -161,7 +168,7 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const share = swapped ? 0 : num(ex.bodyweightPct);
       if (share && !bodyWeight) missingWeight = true;
       const heavySets = [];
-      if (!CARDIO.includes(type)) t.sets += count;
+      if (!cardio) t.sets += count;
       const lift = (weight, reps) => {
         if (!/assisted/i.test(name)) t.lifted += weight * reps * held;
         t.body += bodyWeight * (share / 100) * reps * sides;

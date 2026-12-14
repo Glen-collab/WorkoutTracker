@@ -4,7 +4,7 @@ import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
 import { dumbbells, weightFactor, weightSide } from './exerciseFacts';
-import { defaultUnits, metricsFromLog, plannedStats, workoutStats } from './metrics';
+import { CARDIO_NAME, defaultUnits, metricsFromLog, plannedStats, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 import { swapChoices, swapLastWeek } from './swaps';
 import { getExerciseDefaults } from '../data/exerciseDefaults';
@@ -31,7 +31,6 @@ function videoURL(v) {
 // ski) or the distance (row, run). Nothing filled in -> null, and the old boxes stay.
 // Whole words, machines only: "Crunch" has "run" in it and "DB Row" is a lift.
 const CALORIE_MACHINE = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*)\b/i;
-const CARDIO_NAME = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*|rower|rowing|erg|run|running|treadmill|jog\w*|swim\w*|elliptical|stair ?(climber|master|mill))\b/i;
 const DISTANCE_LABEL = { m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
 // raw: what the trainer wrote. The library's defaults fill in numbers nobody prescribed.
 function cardioGoal(ex, n, name, raw) {

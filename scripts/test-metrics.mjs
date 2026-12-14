@@ -56,6 +56,18 @@ check('movement with only a time is not cardio (golf drills)', run('movement', {
 check('movement covering ground is cardio (shuttles)', run('movement', { name: 'Shuttle Run', distance: '20', distanceUnit: 'yd', duration: '30', durationUnit: 'sec' }).cardio_sec, 30);
 check('conditioning with only a time is still cardio', run('conditioning', { name: 'Bike', duration: '10', durationUnit: 'min' }).cardio_sec, 600);
 check('warm-up is checked off, not work', run('warmup', { name: 'Bike', duration: '5', durationUnit: 'min' }).cardio_sec, 0);
+// A cardio machine in a superset or tri-set counts as cardio (Glen, 2026-12-14, Debbie's rower).
+check('rower in a tri-set: 10 min of cardio', run('superset', { name: 'Rower', duration: '10', durationUnit: 'min' }).cardio_sec, 600);
+check('rower in a tri-set, no unit: minutes, as its card shows', run('superset', { name: 'Rower', duration: '5' }).cardio_sec, 300);
+check('assault bike in a superset, time typed', run('superset', { name: 'Assault Bike', calories: '15' }, { '0-duration': '1:10' }).cardio_sec, 70);
+check('airdyne in a straight set', run(S, { name: 'Airdyne', duration: '3', durationUnit: 'min' }).cardio_sec, 180);
+check('row erg 500 m in a circuit counts as rowing', run('circuit', { name: 'Row Erg', distance: '500', distanceUnit: 'm' }).meters.row, 500);
+check('a rower is not a lifting set', run('superset', { name: 'Rower', duration: '10', durationUnit: 'min', setsCount: 3 }).sets, 0);
+check('rower in a tri-set has calories', run('superset', { name: 'Rower', duration: '10', durationUnit: 'min' }).calories > 50 ? 1 : 0, 1);
+check('DB Row in a superset is a lift, not cardio', run('superset', { name: 'DB Row', setsCount: 3, reps: '10' }, set('50', '10')).cardio_sec, 0);
+check('sled push in a superset is not cardio', run('superset', { name: 'Sled Push', distance: '40', distanceUnit: 'yd' }).cardio_sec, 0);
+check('crunch in a superset is not cardio', run('superset', { name: 'Crunch', duration: '30' }).cardio_sec, 0);
+check('bike in a warm-up still is not work', run('warmup', { name: 'Assault Bike', duration: '5', durationUnit: 'min' }).cardio_sec, 0);
 check('50 minutes at effort 7', run(S, chin, {}, { minutes: 50, effort: 7 }).load, 350);
 const db = (name, ex = {}) => run(S, { name, setsCount: 1, reps: '10', weight: '50', ...ex }).lifted;
 check('two 50 lb dumbbells are 100', db('Dumbbell Bench Press'), 1000);
