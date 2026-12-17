@@ -122,16 +122,31 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
 
       // Time and distance. Typed on one line is the total; written by the coach is per set.
       const amount = (field, convert, unit) => {
-        const total = convert(got(null, field), unit);
+        const total = convert(got(null, field), unit, null);
         if (total) return total;
-        const each = every((i) => convert(got(i, field), unit));
-        const planned = convert(ex[field], unit);
+        const each = every((i) => convert(got(i, field), unit, i));
+        const planned = convert(ex[field], unit, undefined);
         // A set left blank was done as written (the goal box on cardio, Glen 2026-12-10).
         if (each.some(Boolean)) return each.reduce((a, b) => a + (b || planned), 0);
         // "20 sets of 15 min" on a bike was meant as one ride.
         return field === 'duration' && count > 1 && planned * count > 3 * 3600 ? planned : planned * count;
       };
-      const seconds = amount('duration', toSeconds, ex.durationUnit || units.time);
+      // A machine in a lifting block is usually done for seconds, but its card reads minutes, so a
+      // plain number is often seconds typed in a minutes box (Glen, 2026-12-17: Debbie's rower
+      // "119.7" and Renae's SkiErg "46.3" counted as 119.7 and 46.3 minutes). A plain number in
+      // minutes is read as seconds when, with a distance, it makes a pace under 40 m a minute
+      // (slower than a slow walk), or, with no distance, when it is 30 or more. "1:10", "90 sec",
+      // a unit the coach set on the plan's own number, and cardio blocks read as before.
+      const seen = (v, unit, i) => {
+        const minutes = toSeconds(v, unit);
+        const plain = /^\d+(\.\d+)?$/.test(str(v));
+        if (!machine || !plain || !minutes || unit !== 'min' || (i === undefined && ex.durationUnit)) return minutes;
+        const n = num(v);
+        const du = ex.distanceUnit || units.distance;
+        const m = (i !== undefined && toMeters(got(i, 'distance'), du)) || toMeters(ex.distance, du) * (i === null ? count : 1);
+        return (m ? m / n < 40 : n >= 30) ? n : minutes;
+      };
+      const seconds = amount('duration', seen, ex.durationUnit || units.time);
       let far = amount('distance', toMeters, ex.distanceUnit || units.distance);
       const times = every((i) => num(got(i, 'sprintTime')) && toSeconds(got(i, 'sprintTime'), 'sec'));
       if (ex.sprintDistance) far = toMeters(ex.sprintDistance, 'yd') * (times.filter(Boolean).length || count);

@@ -119,4 +119,14 @@ check('swap made week 3 ends week 4', Number(c.B.swapEnds('{"week":3}')), 4);
 c.B.setExercises(JSON.stringify({ list: [{ name: 'Back Squat', category: 'legs', movement: ['Squat'] }, { name: 'Goblet Squat', category: 'legs', movement: ['Squat'] }, { name: 'Bench Press', category: 'chest', movement: ['Push'] }] }));
 check('a squat is offered squats', JSON.parse(c.B.choices('{"name":"Back Squat","query":""}')).results.map((e) => e.name).join() === 'Goblet Squat' ? 1 : 0, 1);
 check('search finds anything', JSON.parse(c.B.choices('{"name":"Back Squat","query":"bench"}')).results.length, 1);
+// Seconds typed in a machine's minutes box inside a lifting block (Glen, 2026-12-17: Debbie, Renae).
+check("rower 300 m, '119.7' typed: seconds, not 119.7 min", run('triset', { name: 'Rowing Machine', distance: '300', distanceUnit: 'm' }, { '0-duration': '119.7' }).cardio_sec, 120);
+check("rower 300 m, '1:18.8' typed: as written", run('triset', { name: 'Rowing Machine', distance: '300', distanceUnit: 'm' }, { '0-duration': '1:18.8' }).cardio_sec, 79);
+check("rower 1000 m, '5' typed: 5 minutes is a real pace", run('triset', { name: 'Rowing Machine', distance: '1000', distanceUnit: 'm' }, { '0-duration': '5' }).cardio_sec, 300);
+check("SkiErg, no distance, '46.3' typed: seconds", run('triset', { name: 'SkiErg' }, { '0-duration': '46.3' }).cardio_sec, 46);
+check("bike, no distance, '10' typed: minutes", run('superset', { name: 'Assault Bike' }, { '0-duration': '10' }).cardio_sec, 600);
+check("coach wrote 'sec': '20' typed is 20 seconds", run('superset', { name: 'Assault Bike', durationUnit: 'sec' }, { '0-duration': '20' }).cardio_sec, 20);
+check("in a cardio block, '46' is still 46 minutes", run('conditioning', { name: 'SkiErg' }, { '0-duration': '46' }).cardio_sec, 2760);
+check("coach's own '45 min' on the plan stays minutes", run('superset', { name: 'Rower', duration: '45', durationUnit: 'min' }).cardio_sec, 2700);
+
 console.log(`${bad} failed`); process.exit(bad ? 1 : 0);
