@@ -35,6 +35,38 @@ export function toSeconds(value, unit) {
   return num(s) * (word ? { h: 3600, m: 60, s: 1 }[word] : SECONDS[unit] || 60);
 }
 
+// A cardio machine or run by name inside a lifting block (superset, tri-set...): cardio too.
+export const machineIn = (type, name) =>
+  !CARDIO.includes(type) && !EASY.includes(type) && CARDIO_NAME.test(str(name)) && distanceKind(str(name), 'conditioning') !== 'carry';
+
+/**
+ * A typed time, in seconds. The one reading behind both the count and the "= 2 min 5 sec" shown
+ * under the box (Glen, 2026-12-17: "people write it differently ... read it back right away").
+ *  - In a minutes box, "2.05" is 2:05: a phone's number pad has no ":". Two digits after the dot,
+ *    00 to 59, read as seconds; one digit is a decimal ("2.5" is 2 1/2 minutes).
+ *  - A machine in a lifting block is usually done for seconds, so a plain number in its minutes box
+ *    is seconds when, with a distance, minutes would be a pace under 40 m a minute (slower than a
+ *    slow walk), or with no distance when it is 30 or more (Debbie's rower "119.7", Renae's SkiErg
+ *    "46.3").
+ */
+export function readTime(value, unit, machine = false, meters = 0) {
+  const v = str(value);
+  if (!v) return 0;
+  const dot = unit === 'min' && v.match(/^(\d+)\.([0-5]\d)$/);
+  const minutes = dot ? Number(dot[1]) * 60 + Number(dot[2]) : toSeconds(v, unit);
+  if (!machine || unit !== 'min' || !minutes || !/^\d+(\.\d+)?$/.test(v)) return minutes;
+  const n = num(v);
+  return (meters ? meters / (minutes / 60) < 40 : n >= 30) ? n : minutes;
+}
+
+/** 125 -> "2 min 5 sec", 46.3 -> "46.3 sec", 600 -> "10 min", 4500 -> "1 hr 15 min". */
+export function timeText(seconds) {
+  const t = Math.round((Number(seconds) || 0) * 10) / 10;
+  if (t <= 0) return '';
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = Math.round((t % 60) * 10) / 10;
+  return [h && `${h} hr`, m && `${m} min`, sec && `${sec} sec`].filter(Boolean).join(' ');
+}
+
 // "2000 m", "3.1 miles", "40 yd", "5" + unit -> meters
 export function toMeters(value, unit) {
   const s = str(value).toLowerCase();
@@ -110,7 +142,7 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
       const name = got(null, 'custom_name') || swapped || str(raw.name);
       // A rower or bike inside a superset or tri-set is cardio too (Glen, 2026-12-14: Debbie's row in
       // a tri-set didn't count). Its time reads in minutes, as its card shows it. Sleds and carries aren't.
-      const machine = !CARDIO.includes(type) && !EASY.includes(type) && CARDIO_NAME.test(name) && distanceKind(name, 'conditioning') !== 'carry';
+      const machine = machineIn(type, name);
       const cardio = CARDIO.includes(type) || machine;
       const as = machine ? 'conditioning' : type;   // how its time, distance and kind are read
       const units = defaultUnits(as);
@@ -131,20 +163,14 @@ export function buildMetrics({ blocks, tracking = {}, maxes = {}, bodyWeight = 0
         // "20 sets of 15 min" on a bike was meant as one ride.
         return field === 'duration' && count > 1 && planned * count > 3 * 3600 ? planned : planned * count;
       };
-      // A machine in a lifting block is usually done for seconds, but its card reads minutes, so a
-      // plain number is often seconds typed in a minutes box (Glen, 2026-12-17: Debbie's rower
-      // "119.7" and Renae's SkiErg "46.3" counted as 119.7 and 46.3 minutes). A plain number in
-      // minutes is read as seconds when, with a distance, it makes a pace under 40 m a minute
-      // (slower than a slow walk), or, with no distance, when it is 30 or more. "1:10", "90 sec",
-      // a unit the coach set on the plan's own number, and cardio blocks read as before.
+      // Each typed time is read by readTime, as it is read back under its box. The coach's own number
+      // on the plan, with a unit the coach set, is taken as written.
+      const du = ex.distanceUnit || units.distance;
       const seen = (v, unit, i) => {
-        const minutes = toSeconds(v, unit);
-        const plain = /^\d+(\.\d+)?$/.test(str(v));
-        if (!machine || !plain || !minutes || unit !== 'min' || (i === undefined && ex.durationUnit)) return minutes;
-        const n = num(v);
-        const du = ex.distanceUnit || units.distance;
-        const m = (i !== undefined && toMeters(got(i, 'distance'), du)) || toMeters(ex.distance, du) * (i === null ? count : 1);
-        return (m ? m / n < 40 : n >= 30) ? n : minutes;
+        const meters = i === undefined ? toMeters(ex.distance, du)
+          : i === null ? toMeters(got(null, 'distance'), du) || toMeters(ex.distance, du) * count
+            : toMeters(got(i, 'distance'), du) || toMeters(ex.distance, du);
+        return readTime(v, unit, machine && !(i === undefined && ex.durationUnit), meters);
       };
       const seconds = amount('duration', seen, ex.durationUnit || units.time);
       let far = amount('distance', toMeters, ex.distanceUnit || units.distance);

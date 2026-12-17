@@ -4,7 +4,7 @@ import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
 import { dumbbells, weightFactor, weightSide } from './exerciseFacts';
-import { CARDIO_NAME, defaultUnits, metricsFromLog, plannedStats, workoutStats } from './metrics';
+import { CARDIO_NAME, defaultUnits, machineIn, metricsFromLog, plannedStats, readTime, timeText, toMeters, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 import { swapChoices, swapLastWeek } from './swaps';
 import { getExerciseDefaults } from '../data/exerciseDefaults';
@@ -312,6 +312,18 @@ export function counts(json) {
 }
 
 export const history = (json) => JSON.stringify(metricsFromLog(JSON.parse(json)));
+
+// A typed time read back under its box, the way the count reads it (Glen, 2026-12-17).
+// In: { type, name, value, unit (the coach's), distance (typed for that set), plannedDistance, distanceUnit }.
+export function timeRead(json) {
+  const o = JSON.parse(json);
+  const machine = machineIn(str(o.type) || 'straight-set', o.name);
+  const units = defaultUnits(machine ? 'conditioning' : str(o.type) || 'straight-set');
+  const du = str(o.distanceUnit) || units.distance;
+  const meters = toMeters(o.distance, du) || toMeters(o.plannedDistance, du);
+  const seconds = readTime(o.value, str(o.unit) || units.time, machine, meters);
+  return JSON.stringify({ seconds, text: timeText(seconds) });
+}
 
 // Swaps. The app hands over the exercise list once, then asks with what's typed.
 let exercises = [];

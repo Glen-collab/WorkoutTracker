@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
-import { cardioGoalFor, weightText, isBodyWeight } from '../../rules/app';
+import { cardioGoalFor, weightText, isBodyWeight, timeRead } from '../../rules/app';
 import { defaultUnits } from '../../rules/metrics';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
@@ -327,6 +327,7 @@ export default function ExerciseCard({
               {box(f, f.name === 'duration' ? 'Time, like 0:45' : f.hint)}
               {goal && box(goal, goal.hint)}
             </div>
+            {f.name === 'duration' && timeBack(si)}
           </div>
         );
       })}
@@ -342,6 +343,18 @@ export default function ExerciseCard({
     if (setIdx !== null) return trackingData?.[`${blockIndex}-${exIndex}-${setIdx}-${field}`] || '';
     // Conditioning fields stored with null setIndex
     return trackingData?.[`${blockIndex}-${exIndex}-null-${field}`] || '';
+  };
+  // What a typed time was read as, right under its box, from the same rules as the count:
+  // "2.05" -> "= 2 min 5 sec" (Glen, 2026-12-17: "having it read back right away is the way to go").
+  const timeBack = (si) => {
+    const value = getTrack(si, 'duration');
+    if (!String(value ?? '').trim()) return null;
+    let text = '';
+    try {
+      text = JSON.parse(timeRead(JSON.stringify({ type: blockType, name: swappedName || ex.name, value, unit: ex.durationUnit,
+        distance: getTrack(si, 'distance'), plannedDistance: ex.distance, distanceUnit: ex.distanceUnit }))).text;
+    } catch { /* nothing shown */ }
+    return text ? <div style={{ fontSize: '13px', fontWeight: '600', opacity: 0.85, margin: '-2px 0 8px' }}>= {text}</div> : null;
   };
 
   const activeRec = trackingData?.[`rec-${blockIndex}-${exIndex}`] || null;
@@ -619,6 +632,7 @@ export default function ExerciseCard({
                   readOnly={inputLocked}
                 />
               </div>
+              {timeBack(si)}
             </div>
           ))}
           {renderMarkButton()}
@@ -864,6 +878,7 @@ export default function ExerciseCard({
                     />
                   )}
                 </div>
+                {hasDuration && !hasReps && timeBack(si)}
               </div>
             );
           })}
@@ -1117,6 +1132,7 @@ export default function ExerciseCard({
             )}
           </div>
         )}
+        {hasTrackableFields && ex.duration && timeBack(null)}
         {ex.notes && <div style={s.notesCard}>{ex.notes}</div>}
       </>
     );
@@ -1454,6 +1470,7 @@ export default function ExerciseCard({
             readOnly={inputLocked}
           />
         </div>}
+        {!cardioGoal && timeBack(null)}
         {renderMarkButton()}
       </>
     );
@@ -1604,6 +1621,7 @@ export default function ExerciseCard({
             )}
           </div>
         )}
+        {!cardioGoal && (ex.duration || hasCardioFields) && timeBack(null)}
         {renderMarkButton()}
       </>
     );

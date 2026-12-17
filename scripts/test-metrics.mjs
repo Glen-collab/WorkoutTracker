@@ -129,4 +129,22 @@ check("coach wrote 'sec': '20' typed is 20 seconds", run('superset', { name: 'As
 check("in a cardio block, '46' is still 46 minutes", run('conditioning', { name: 'SkiErg' }, { '0-duration': '46' }).cardio_sec, 2760);
 check("coach's own '45 min' on the plan stays minutes", run('superset', { name: 'Rower', duration: '45', durationUnit: 'min' }).cardio_sec, 2700);
 
+// Typed times read back under the box, the same reading as the count (Glen, 2026-12-17).
+const said = (o) => JSON.parse(c.B.timeRead(JSON.stringify(o)));
+const saw = (label, o, text) => { const ok = said(o).text === text; bad += !ok; console.log(ok ? '  PASS ' : '  FAIL ', label, ok ? '' : `got "${said(o).text}", want "${text}"`); };
+saw("'2.05' in a cardio block: 2 min 5 sec", { type: 'cardio', name: 'Bike', value: '2.05' }, '2 min 5 sec');
+saw("'2:05': 2 min 5 sec", { type: 'cardio', name: 'Bike', value: '2:05' }, '2 min 5 sec');
+saw("'2.5': 2 1/2 minutes", { type: 'cardio', name: 'Bike', value: '2.5' }, '2 min 30 sec');
+saw("'25.30' on a run: 25 min 30 sec", { type: 'cardio', name: 'Run', value: '25.30' }, '25 min 30 sec');
+saw("'30.75' (no such second): 30 3/4 minutes", { type: 'cardio', name: 'Run', value: '30.75' }, '30 min 45 sec');
+saw("rower 400 m in a tri-set, '2.05': 2 min 5 sec", { type: 'triset', name: 'Rowing Machine', value: '2.05', plannedDistance: '400', distanceUnit: 'm' }, '2 min 5 sec');
+saw("rower 300 m in a tri-set, '119.7': seconds", { type: 'triset', name: 'Rowing Machine', value: '119.7', plannedDistance: '300', distanceUnit: 'm' }, '1 min 59.7 sec');
+saw("rower 100 m in a tri-set, '19.8': seconds", { type: 'triset', name: 'Rowing Machine', value: '19.8', plannedDistance: '100', distanceUnit: 'm' }, '19.8 sec');
+saw("SkiErg in a tri-set, no distance, '46.30': seconds", { type: 'triset', name: 'SkiErg', value: '46.30' }, '46.3 sec');
+saw("plank hold '45' (seconds box)", { type: 'superset', name: 'Plank', value: '45' }, '45 sec');
+saw("an hour and a quarter", { type: 'cardio', name: 'Bike', value: '75' }, '1 hr 15 min');
+saw("nothing typed: nothing shown", { type: 'cardio', name: 'Bike', value: '' }, '');
+check("the count reads '2.05' the same way", run('cardio', { name: 'Bike' }, { '0-duration': '2.05' }).cardio_sec, 125);
+check("rower 400 m '2.05' in a tri-set counts 125 sec", run('triset', { name: 'Rowing Machine', distance: '400', distanceUnit: 'm' }, { '0-duration': '2.05' }).cardio_sec, 125);
+
 console.log(`${bad} failed`); process.exit(bad ? 1 : 0);
