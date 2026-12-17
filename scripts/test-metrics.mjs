@@ -84,7 +84,14 @@ check('and not reps', run(S, { name: 'Plank', setsCount: 3, reps: '10' }).reps, 
 const cal = (...a) => run(...a).calories;
 check('5 miles in 50 min at 180 lb', cal('cardio', { name: 'Long Run', distance: '5', distanceUnit: 'mi' }, { 'null-duration': '50:00' }), 694);
 check('3 miles walked in an hour at 180 lb', cal('cardio', { name: 'Treadmill', distance: '3', distanceUnit: 'mi' }, { 'null-duration': '60:00' }), 270);
-check('60 minutes of lifting, effort 7', cal(S, chin, {}, { minutes: 60, effort: 7 }), 408);
+check('60 minutes of lifting, effort 7 (normal, 3.5)', cal(S, chin, {}, { minutes: 60, effort: 7 }), 286);
+// Lifting by effort, lowered to match watches (Glen, 2026-12-17, option 2). 180 lb, 60 minutes.
+check('effort 3 (easy, 3)', cal(S, chin, {}, { minutes: 60, effort: 3 }), 245);
+check('effort 5 (normal, 3.5)', cal(S, chin, {}, { minutes: 60, effort: 5 }), 286);
+check('effort 8 (hard, 4.5)', cal(S, chin, {}, { minutes: 60, effort: 8 }), 367);
+check('effort 10 (hard, 4.5)', cal(S, chin, {}, { minutes: 60, effort: 10 }), 367);
+check('effort not given (normal, 3.5)', cal(S, chin, {}, { minutes: 60 }), 286);
+check("Glen 2026-12-17: 235 lb, 36 min, effort 6 = 224 (his Garmin: 224)", cal(S, chin, {}, { minutes: 36, effort: 6, profile: { weight: 235 } }), 224);
 check('15 cal on the bike x 3', cal('conditioning', { name: 'Fan Machine', setsCount: 3, reps: '15 cals' }), 45);
 check('plank crunches', run(S, { name: 'Plank', setsCount: 3, duration: '60' }).core, 90);
 const a = (f) => fs.readFileSync(f, 'utf8');

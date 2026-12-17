@@ -114,8 +114,10 @@ function cardioCalories(name, kind, seconds, meters, kg) {
   return met * kg * (mins / 60);
 }
 
-// Lifting, rests included, by how hard they said it was.
-const liftingMET = (effort) => (!effort ? 5 : effort <= 4 ? 3.5 : effort <= 7 ? 5 : 6);
+// Lifting, rests included, by how hard they said it was. Lowered 2026-12-17 (Glen, option 2): the
+// old 3.5 / 5 / 6 ran 1.6 to 2 times what watches showed (his Garmin 224 vs our 320 for 36 min;
+// Debbie about 168 vs 359). Easy 1-4: 3, normal 5-7 and not said: 3.5, hard 8-10: 4.5.
+const liftingMET = (effort) => (!effort ? 3.5 : effort <= 4 ? 3 : effort <= 7 ? 3.5 : 4.5);
 
 /** Most people never type their weight in. Only calories use this. */
 export function getDefaultWeight(gender) { return gender === 'M' ? 200 : gender === 'F' ? 150 : 175; }
