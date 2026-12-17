@@ -69,6 +69,11 @@ export default function useTrackerState() {
     setIsCustomWorkout(false);
     setCustomReason('');
     setRecommendations({});
+    // One person's numbers never stay for the next (Glen, 2026-12-17: his weight, age and
+    // gender ended up on a 1-on-1 client's record from this browser).
+    setProfile({ gender: '', height: '', weight: '', age: '' });
+    setMaxes({ bench: 0, squat: 0, deadlift: 0, clean: 0 });
+    setSprintPBs({});
   }, []);
 
   return {

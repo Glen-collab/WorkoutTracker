@@ -236,7 +236,9 @@ export function plannedStats(blocks, maxes, profile) {
 
 // A workout logged before this file existed, worked out the same way. The log left out
 // parts of the plan (percents, units), so `plan` is that day's blocks from the program.
-export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWeight, trainer_logged: coach, plan }) {
+// `minutes` and `effort` are the ones saved with it (volume_stats.metrics), when it is re-counted
+// for a corrected body weight (Glen, 2026-12-17: Debbie's estimates were made at the wrong weight).
+export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWeight, trainer_logged: coach, plan, minutes, effort }) {
   const tracking = {};
   const list = data?.blocks || [];
   // Coaches often log a session without check marks: then everything was done.
@@ -269,5 +271,5 @@ export function metricsFromLog({ workout_data: data, maxes, body_weight: bodyWei
         distanceUnit: strength && e.distanceUnit === 'mi' ? units.distance : e.distanceUnit };
     }) };
   });
-  return workoutStats({ blocks, tracking, maxes, profile: { weight: num(bodyWeight) } });
+  return workoutStats({ blocks, tracking, maxes, profile: { weight: num(bodyWeight) }, minutes, effort });
 }

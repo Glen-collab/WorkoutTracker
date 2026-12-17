@@ -367,27 +367,25 @@ export default function App() {
   // In-app save of body stats + 1RM maxes (from the Profile widget). Updates
   // local state immediately so prescribed weights recalc live, then persists
   // best-effort so the change survives reload/relogin. Either arg may be null.
-  const handleSaveStats = useCallback((newProfile, newMaxes) => {
+  const handleSaveStats = useCallback((newProfile, newMaxes, changed = {}) => {
     if (newProfile) setProfile(newProfile);
     if (newMaxes) setMaxes(newMaxes);
     const p = newProfile || profileRef.current;
     const m = newMaxes || maxesRef.current;
     const u = userRef.current;
     if (!u?.accessCode || !u?.email) return;
-    // Send null for unset/zero values — the backend only writes provided,
-    // non-empty fields, so a blank never clobbers a stored max.
-    api.updateUserStats({
-      accessCode: u.accessCode,
-      email: u.email,
-      benchMax: m?.bench || null,
-      squatMax: m?.squat || null,
-      deadliftMax: m?.deadlift || null,
-      cleanMax: m?.clean || null,
-      height: p?.height || null,
-      weight: p?.weight || null,
-      age: p?.age || null,
-      gender: p?.gender || null,
-    }).catch(() => {});
+    // Only what was changed in the form is sent; everything else goes as null, which the
+    // backend leaves alone. Numbers merely on screen are never written back, so whatever
+    // this browser was holding can't land on someone else's record (Glen, 2026-12-17).
+    // Gender isn't in the form, so it is never sent from here.
+    const only = (key, v) => (changed[key] ? v || null : null);
+    const update = {
+      benchMax: only('bench', m?.bench), squatMax: only('squat', m?.squat),
+      deadliftMax: only('deadlift', m?.deadlift), cleanMax: only('clean', m?.clean),
+      height: only('height', p?.height), weight: only('weight', p?.weight), age: only('age', p?.age),
+    };
+    if (!Object.values(update).some((v) => v !== null)) return;
+    api.updateUserStats({ accessCode: u.accessCode, email: u.email, ...update }).catch(() => {});
   }, [api, setProfile, setMaxes]);
 
   // Save one sprint PB to the athlete's account. Updates state immediately so
@@ -509,6 +507,12 @@ export default function App() {
       };
       if (requestedWeek) params.requested_week = requestedWeek;
       if (requestedDay) params.requested_day = requestedDay;
+      // 1-on-1 iPad and gym tablet: the person holding it isn't the person being logged,
+      // so opening a program sends no numbers at all (Glen, 2026-12-17: "my numbers don't
+      // get pushed on anyone").
+      if (isOneOnOne || isKioskStation) {
+        for (const k of ['benchMax', 'squatMax', 'deadliftMax', 'cleanMax', 'height', 'weight', 'age', 'gender']) delete params[k];
+      }
 
       // 1-on-1: tell the backend a coach is logging on behalf of this client
       // so the paywall is bypassed for clients who haven't bought the app.

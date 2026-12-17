@@ -493,7 +493,16 @@ export default function ProgramView({
                     deadlift: tempDeadlift !== '' ? Number(tempDeadlift) : (maxes?.deadlift || 0),
                     clean: tempClean !== '' ? Number(tempClean) : (maxes?.clean || 0),
                   };
-                  if (onSaveStats) onSaveStats(newProfile, newMaxes);
+                  // Only the boxes changed here are sent: numbers merely shown are never
+                  // written back onto this person's record (Glen, 2026-12-17).
+                  const differs = (a, b) => Number(a || 0) !== Number(b || 0);
+                  const changed = {
+                    height: differs(newProfile.height, profile?.height), weight: differs(newProfile.weight, profile?.weight),
+                    age: differs(newProfile.age, profile?.age),
+                    bench: differs(newMaxes.bench, maxes?.bench), squat: differs(newMaxes.squat, maxes?.squat),
+                    deadlift: differs(newMaxes.deadlift, maxes?.deadlift), clean: differs(newMaxes.clean, maxes?.clean),
+                  };
+                  if (onSaveStats) onSaveStats(newProfile, newMaxes, changed);
                   else if (onUpdateProfile) onUpdateProfile(newProfile);
                   setShowProfileEdit(false);
                 }}
