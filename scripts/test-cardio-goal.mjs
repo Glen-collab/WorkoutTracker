@@ -43,20 +43,31 @@ console.log(bad + ' failed');
 {
   const hints = (type, ex, last) => JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type, exercises: [ex] }] } }, week: 1, day: 1, maxes: {}, last })))[0].exercises[0].rows.map((r) => r.fields.map((f) => f.hint).join('|'));
   const ski = { name: 'SkiErg', distance: '100', distanceUnit: 'm', sets: 3 };
-  let h = hints('superset', ski, { skierg: { durations: ['1:52', '115', ''] } });
+  let h = hints('superset', ski, { skierg: { durations: ['1:52', '115', ''], targetDistance: '100' } });
   let ok = JSON.stringify(h) === '["last 1 min 52 sec|100 m","last 1 min 55 sec|100 m","Time|100 m"]';
   console.log((ok ? 'PASS' : 'FAIL') + ' SkiErg 3 x 100 m: last time per set, "115" read as seconds, a blank set stays "Time" (' + h + ')'); if (!ok) bad++;
   h = hints('superset', ski, {});
   ok = JSON.stringify(h) === '["Time|100 m","Time|100 m","Time|100 m"]';
   console.log((ok ? 'PASS' : 'FAIL') + ' no last time: unchanged (' + h + ')'); if (!ok) bad++;
-  h = hints('conditioning', { name: 'Assault Bike', duration: '10', durationUnit: 'min', setsCount: '1' }, { 'assault bike': { calorieSets: ['142'] } });
+  h = hints('conditioning', { name: 'Assault Bike', duration: '10', durationUnit: 'min', setsCount: '1' }, { 'assault bike': { calorieSets: ['142'], targetDuration: '10' } });
   ok = h[0] === 'last 142 cal|10 min';
   console.log((ok ? 'PASS' : 'FAIL') + ' 10 min bike: last calories (' + h + ')'); if (!ok) bad++;
-  h = hints('conditioning', { name: 'Rowing Machine', duration: '10', durationUnit: 'min', distanceUnit: 'm' }, { 'rowing machine': { distances: ['2400'] } });
+  h = hints('conditioning', { name: 'Rowing Machine', duration: '10', durationUnit: 'min', distanceUnit: 'm' }, { 'rowing machine': { distances: ['2400'], targetDuration: '10' } });
   ok = h[0] === 'last 2400 m|10 min';
   console.log((ok ? 'PASS' : 'FAIL') + ' 10 min row: last meters (' + h + ')'); if (!ok) bad++;
-  const row = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [ski] }] } }, week: 1, day: 1, maxes: {}, last: { skierg: { durations: ['1:52'] } } })))[0].exercises[0].rows[0];
+  const row = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [ski] }] } }, week: 1, day: 1, maxes: {}, last: { skierg: { durations: ['1:52'], targetDistance: '100' } } })))[0].exercises[0].rows[0];
   ok = !('value' in row.fields[0]) && row.fields[0].key === '0-duration';
   console.log((ok ? 'PASS' : 'FAIL') + ' the hint is not a value (' + JSON.stringify(row.fields[0]) + ')'); if (!ok) bad++;
+  // Same amount only, and the right one when the day had it twice (Glen, 2026-12-18).
+  const row1000 = { name: 'Rowing Machine', distance: '1000', distanceUnit: 'm', setsCount: '1' };
+  h = hints('conditioning', row1000, { 'rowing machine': { durations: ['1:19.7', '1:18.6', '119.6'], targetDistance: '500' } });
+  ok = h[0] === 'Time|1000 m';
+  console.log((ok ? 'PASS' : 'FAIL') + ' last week 3 x 500 m: no hint on 1000 m (' + h + ')'); if (!ok) bad++;
+  h = hints('triset', row1000, { 'rowing machine': { cardio: [{ durations: ['2:01'], targetDuration: '5', targetDistance: '' }, { durations: ['3:41.2'], targetDistance: '1000' }] } });
+  ok = h[0] === 'last 3 min 41.2 sec|1000 m';
+  console.log((ok ? 'PASS' : 'FAIL') + ' rower twice last week: the 1000 m one (' + h + ')'); if (!ok) bad++;
+  h = hints('conditioning', row1000, { 'rowing machine': { durations: ['3:41'], targetDistance: '1000.0' } });
+  ok = h[0] === 'last 3 min 41 sec|1000 m';
+  console.log((ok ? 'PASS' : 'FAIL') + ' "1000.0" is 1000 (' + h + ')'); if (!ok) bad++;
   console.log(bad + ' failed (with last-time checks)');
 }

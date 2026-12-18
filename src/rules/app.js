@@ -33,12 +33,18 @@ function videoURL(v) {
 const CALORIE_MACHINE = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*)\b/i;
 const DISTANCE_LABEL = { m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
 // raw: what the trainer wrote. The library's defaults fill in numbers nobody prescribed.
-// last: what was typed for this exercise last time ({ durations, distances, calorieSets }, per set).
-// Its number is the empty box's gray hint, never a value: skip the box and nothing is logged
-// (Glen, 2026-12-18: "the previous time ... like we do the weights", as a hint).
-function cardioGoal(ex, n, name, raw, last) {
+// last: this exercise on this day last week, as saved ({ durations, distances, calorieSets } per set,
+// and its targetDistance, targetDuration, calories); last.cardio: every one of that name, when the
+// day had it twice. Its number is the empty box's gray hint, never a value: skip the box and nothing
+// is logged (Glen, 2026-12-18: "the previous time ... like we do the weights", as a hint).
+// Only for the same amount: a 500 m time is no hint for 1000 m (Glen, 2026-12-18: "I have the
+// rower twice in a week but different rep schemes").
+const amount = (v) => str(v).replace(/[^\d.]/g, '').replace(/\.0*$/, '');
+function cardioGoal(ex, n, name, raw, lastAny) {
   const cal = str(raw.calories); const dur = str(raw.duration); const dist = str(raw.distance);
   const meters = toMeters(dist, ex.distanceUnit || 'm');
+  const last = (lastAny?.cardio || (lastAny ? [lastAny] : [])).find((c) =>
+    amount(c.targetDistance) === amount(dist) && amount(c.targetDuration) === amount(dur) && amount(c.calories) === amount(cal));
   const was = (what, i, plain) => {
     const v = str({ duration: last?.durations, distance: last?.distances, calories: last?.calorieSets }[what]?.[i]);
     if (!v) return plain;

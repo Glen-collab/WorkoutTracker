@@ -251,6 +251,7 @@ export default function ExerciseCard({
   savedExerciseData,
   previousRecommendation,
   previousExerciseData,
+  previousCardio,
   trackingData,
   onUpdateTracking,
   sprintPBs,
@@ -301,7 +302,7 @@ export default function ExerciseCard({
   // The same rule the app uses, from what the trainer wrote (not the library's defaults).
   const goalCount = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(exercise?.setsCount) || parseInt(ex.setsCount) || 1);
   // Last week's same exercise: its time (or calories, meters) is each box's gray hint (Glen, 2026-12-18).
-  const cardioGoal = exercise ? cardioGoalFor(exercise, ex, goalCount, ['straight-set', 'superset', 'triset'].includes(blockType), previousExerciseData) : null;
+  const cardioGoal = exercise ? cardioGoalFor(exercise, ex, goalCount, ['straight-set', 'superset', 'triset'].includes(blockType), previousCardio?.length ? { cardio: previousCardio } : null) : null;
   const renderGoalSets = () => (
     <div style={{ marginBottom: '10px' }}>
       {cardioGoal.rows.map((r) => {

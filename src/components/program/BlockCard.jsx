@@ -127,6 +127,12 @@ function findPrevExByName(previousWeekWorkout, name) {
   return null;
 }
 
+// Every exercise of that name last week: the cardio hints pick the one with the same amount.
+function findAllPrevByName(previousWeekWorkout, name) {
+  if (!previousWeekWorkout?.data?.blocks || !name) return [];
+  return previousWeekWorkout.data.blocks.flatMap((b) => (b.exercises || []).filter((ex) => ex?.name === name));
+}
+
 export default function BlockCard({
   block,
   blockIndex,
@@ -203,6 +209,7 @@ export default function BlockCard({
                 savedExerciseData={savedBlockData?.exercises?.[exIndex]}
                 previousRecommendation={prev?.recommendation}
                 previousExerciseData={prev}
+                previousCardio={findAllPrevByName(previousWeekWorkout, exercise?.name)}
                 trackingData={trackingData}
                 onUpdateTracking={onUpdateTracking}
                 sprintPBs={sprintPBs}
