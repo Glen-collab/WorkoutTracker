@@ -51,6 +51,8 @@ export function weightSide(ex) {
   const side = { each: 'each', 'each arm': 'each arm', 'each leg': 'each leg', 'each side': 'each side',
     'all one arm first': 'each arm', 'all one leg first': 'each leg' }[q] || '';
   if (dumbbells(ex) === 2 && (!side || LEGS.test(String(ex?.name || '')))) return 'in each hand';
+  // A farmers carry is a handle in each hand (Glen, 2026-12-18: "85 in each hand off of your bench").
+  if (!side && /farmer/i.test(String(ex?.name || '')) && !/suitcase/i.test(String(ex?.name || ''))) return 'in each hand';
   return side;
 }
 

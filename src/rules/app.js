@@ -185,17 +185,42 @@ function strengthRows(raw, ex, maxes, last) {
   const oneRM = ex.isPercentageBased ? get1RM(ex.name, maxes, base) : 0;
   // No max yet: say which one, so the app can ask for it right here (Glen, 2026-12-09).
   const needsMax = ex.isPercentageBased && pcts.length && !(oneRM > 0) ? maxKey(ex.name, base) : '';
+  // Which hand the weight goes in: "85 lbs in each hand" (Glen, 2026-12-18).
+  const side = weightSide({ ...ex, name: str(raw.swappedName) || str(raw.name) });
   if (ex.isPercentageBased && pcts.length && oneRM > 0) {
     const weight = (p) => (p ? calculateWeight(oneRM, p) : '');
+    const ws = [...new Set(pcts.map((p) => weight(p)))];
+    const lift = { bench: 'bench press', squat: 'squat', deadlift: 'deadlift', clean: 'clean' }[maxKey(ex.name, base)] || 'max';
+    // A carry or a hold off a max: "3 sets of 40 yd with 85 lbs in each hand, off your 275 bench press".
+    // No reps to write, so each set asks for the weight and the time, like the same carry without a max.
+    const far = join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]);
+    if (far && !repsAt(0)) {
+      const load = ws.length === 1 && ws[0] ? ` with ${ws[0]} lbs${side ? ` ${side}` : ''}` : side ? `, the weight ${side}` : '';
+      return {
+        // The qualifier already went with the weight ("85 lbs each"): don't say it twice.
+        target: `${plural(pcts.length, 'set')} of ${far}${load}${side && side !== 'in each hand' ? '' : tail}, off your ${oneRM} ${lift}`,
+        rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', weight(pcts[i])),
+          field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+      };
+    }
+    // The same reps and weight every set: say it plainly, "3 sets of 12, 55 lbs each arm, off your
+    // 275 bench press" (Glen, 2026-12-18). A wave or a climb keeps the scheme's name; the boxes have the weights.
+    const rs = [...new Set(pcts.map((_, i) => repsAt(i)))];
+    const sideTail = side && side !== 'in each hand' ? '' : tail;
+    if (ws.length === 1 && ws[0] && rs.length === 1 && rs[0]) {
+      return {
+        target: `${plural(pcts.length, 'set')} of ${rs[0]}${sideTail}, ${ws[0]} lbs${side ? ` ${side}` : ''}, off your ${oneRM} ${lift}`,
+        rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', weight(pcts[i])), field(i, 'reps', repsAt(i))), ...extras(i, weight)]),
+      };
+    }
     return {
-      target: `${str(ex.schemeName) || 'Working sets'}, from your max of ${oneRM}${tail}`,
+      target: `${str(ex.schemeName) || 'Working sets'}, from your max of ${oneRM}${side ? `, the weight ${side}` : ''}${sideTail}`,
       rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', weight(pcts[i])), field(i, 'reps', repsAt(i))), ...extras(i, weight)]),
     };
   }
   const n = pcts.length && ex.isPercentageBased ? pcts.length : count;
   const reps = str(ex.reps) || str(ex.repsPerSet?.[0]);
   // "65 lbs each arm": the side goes with the weight, so nobody wonders if it's both together.
-  const side = weightSide({ ...ex, name: str(raw.swappedName) || str(raw.name) });
   const sided = side && /^\d+(\.\d+)?$/.test(str(ex.weight));
   const repsTail = sided && side !== 'in each hand' ? '' : tail;
   return { needsMax,
