@@ -249,7 +249,14 @@ export function applyExerciseDefaults(exercise) {
     merged.distance = '';
   }
 
+  // The library's amount is for when the coach wrote none. Once they set a time, a distance,
+  // calories or reps, it isn't added to (Glen, 2026-12-18: Assault Bike 4 min showed "4 min, 15 cal";
+  // a Suitcase Carry 40 yd got the library's 30 sec). Units and the rest still fill in.
+  // Reps alone don't count: a Plank left with "10 reps" still needs the library's hold time.
+  const AMOUNTS = ['duration', 'distance', 'calories', 'reps'];
+  const coachAmount = ['duration', 'distance', 'calories'].some((k) => String(merged[k] ?? '').trim() !== '');
   for (const [key, val] of Object.entries(defaults)) {
+    if (coachAmount && AMOUNTS.includes(key)) continue;
     if (!merged[key] && merged[key] !== 0) {
       merged[key] = val;
     }

@@ -14,7 +14,7 @@ const t = (i, w) => check(`${list[i].name} reads "${w}"`, ex[i].target === w, ex
 t(0, '3 sets of 40 yd with 85 lbs in each hand, off your 275 bench press');
 check('each set: the weight filled in and a time box, no reps', ex[0].rows.length === 3 && ex[0].rows.every((r) => r.fields.map((f) => f.name).join() === 'weight,duration' && r.fields[0].hint === '85'), ex[0].rows);
 check('the box label says in each hand', ex[0].side === 'in each hand', ex[0].side);
-t(1, '3 sets of 30 sec, 40 yd with 85 lbs each, off your 275 bench press');   // the library's 30 sec and "each" come with it
+t(1, '3 sets of 40 yd with 85 lbs each, off your 275 bench press');   // the library's "each" comes with it, not its 30 sec
 t(2, '3 sets of 40 yd, the weight in each hand, off your 275 bench press');
 check('climbing weights go in the boxes: 85, 95, 115', ex[2].rows.map((r) => r.fields[0].hint).join() === '85,95,115', ex[2].rows.map((r) => r.fields[0].hint));
 t(3, '3 sets of 10, 85 lbs in each hand, off your 275 bench press');
@@ -24,4 +24,9 @@ check('a carry without a max keeps its weight box', ex[5].rows[0].fields.map((f)
 t(6, '3 sets of 12, 55 lbs each arm, off your 275 bench press');
 check('single arm: weight 55 and reps 12 in each box', ex[6].rows.every((r) => r.fields.map((f) => f.hint).join() === '55,12'), ex[6].rows);
 t(7, 'Wave 6-3-6-3, from your max of 300');
+// The library's amount only fills in when the coach wrote none (Glen, 2026-12-18).
+const bike = (o) => JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'conditioning', exercises: [{ name: 'Assault Bike', ...o }] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
+check('Assault Bike 4 min: no 15 cal added', bike({ duration: '4', durationUnit: 'min' }).target === '4 min', bike({ duration: '4', durationUnit: 'min' }).target);
+check('Assault Bike with nothing written: the library 15 cal', bike({}).target === '15 cal', bike({}).target);
+check('Assault Bike 20 cal: stays 20', bike({ calories: '20' }).target === '20 cal', bike({ calories: '20' }).target);
 console.log(bad + ' failed');
