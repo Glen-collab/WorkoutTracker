@@ -300,7 +300,8 @@ export default function ExerciseCard({
   // Cardio with a goal: 3 x 5 cal -> a time per set; 10 min on a bike -> calories (Glen, 2026-12-08).
   // The same rule the app uses, from what the trainer wrote (not the library's defaults).
   const goalCount = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(exercise?.setsCount) || parseInt(ex.setsCount) || 1);
-  const cardioGoal = exercise ? cardioGoalFor(exercise, ex, goalCount, ['straight-set', 'superset', 'triset'].includes(blockType)) : null;
+  // Last week's same exercise: its time (or calories, meters) is each box's gray hint (Glen, 2026-12-18).
+  const cardioGoal = exercise ? cardioGoalFor(exercise, ex, goalCount, ['straight-set', 'superset', 'triset'].includes(blockType), previousExerciseData) : null;
   const renderGoalSets = () => (
     <div style={{ marginBottom: '10px' }}>
       {cardioGoal.rows.map((r) => {
@@ -322,9 +323,9 @@ export default function ExerciseCard({
         );
         return (
           <div key={f.key}>
-            <div style={s.setLabel}>{r.label} — {f.hint.toLowerCase()}{goal ? `, ${goal.hint}` : ''}</div>
+            <div style={s.setLabel}>{r.label} — {f.hint.startsWith('last ') ? (f.name === 'duration' ? 'time' : f.name) : f.hint.toLowerCase()}{goal ? `, ${goal.hint}` : ''}</div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              {box(f, f.name === 'duration' ? 'Time, like 0:45' : f.hint)}
+              {box(f, f.name === 'duration' && !f.hint.startsWith('last ') ? 'Time, like 0:45' : f.hint)}
               {goal && box(goal, goal.hint)}
             </div>
             {f.name === 'duration' && timeBack(si)}

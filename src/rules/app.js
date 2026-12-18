@@ -33,18 +33,28 @@ function videoURL(v) {
 const CALORIE_MACHINE = /\b(bike|airdyne|assault|echo|ski|skierg|cycl\w*|spin\w*)\b/i;
 const DISTANCE_LABEL = { m: 'Meters', yd: 'Yards', ft: 'Feet', km: 'Km', mi: 'Miles' };
 // raw: what the trainer wrote. The library's defaults fill in numbers nobody prescribed.
-function cardioGoal(ex, n, name, raw) {
+// last: what was typed for this exercise last time ({ durations, distances, calorieSets }, per set).
+// Its number is the empty box's gray hint, never a value: skip the box and nothing is logged
+// (Glen, 2026-12-18: "the previous time ... like we do the weights", as a hint).
+function cardioGoal(ex, n, name, raw, last) {
   const cal = str(raw.calories); const dur = str(raw.duration); const dist = str(raw.distance);
+  const meters = toMeters(dist, ex.distanceUnit || 'm');
+  const was = (what, i, plain) => {
+    const v = str({ duration: last?.durations, distance: last?.distances, calories: last?.calorieSets }[what]?.[i]);
+    if (!v) return plain;
+    if (what === 'duration') return `last ${timeText(readTime(v, 'min', true, meters)) || v}`;
+    return `last ${v}${/^\d+(\.\d+)?$/.test(v) ? (what === 'calories' ? ' cal' : ` ${ex.distanceUnit || 'm'}`) : ''}`;
+  };
   // A second box holds the goal itself, its number as the gray hint: blank means "did what was
   // written", a number means more or less (Glen, 2026-12-10: "what if I do more or less ... mileage").
   const sets = (f, goal, what) => ({ what, rows: Array.from({ length: Math.max(n, 1) }, (_, i) => row(n > 1 ? `Set ${i + 1}` : 'Result', f(i), field(i, goal, what))) });
-  if (cal && !dur && !dist) return sets((i) => field(i, 'duration', 'Time'), 'calories', `${cal} cal`);
-  if (dist && !dur && !cal) return sets((i) => field(i, 'duration', 'Time'), 'distance', unit(dist, ex.distanceUnit, 'm'));
+  if (cal && !dur && !dist) return sets((i) => field(i, 'duration', was('duration', i, 'Time')), 'calories', `${cal} cal`);
+  if (dist && !dur && !cal) return sets((i) => field(i, 'duration', was('duration', i, 'Time')), 'distance', unit(dist, ex.distanceUnit, 'm'));
   if (dur && !dist && !cal && CARDIO_NAME.test(name)) {
     const what = unit(dur, ex.durationUnit, 'min');
     return CALORIE_MACHINE.test(name)
-      ? sets((i) => field(i, 'calories', 'Calories'), 'duration', what)
-      : sets((i) => field(i, 'distance', DISTANCE_LABEL[ex.distanceUnit] || 'Distance'), 'duration', what);
+      ? sets((i) => field(i, 'calories', was('calories', i, 'Calories')), 'duration', what)
+      : sets((i) => field(i, 'distance', was('distance', i, DISTANCE_LABEL[ex.distanceUnit] || 'Distance')), 'duration', what);
   }
   return null;
 }
@@ -61,11 +71,11 @@ export function weightText(v) {
   return /^\d+(\.\d+)?$/.test(w) ? `${w} lbs` : w;
 }
 
-export function cardioGoalFor(raw, ex, n, inStrength) {
+export function cardioGoalFor(raw, ex, n, inStrength, last) {
   // A swap is judged by what was swapped in and the amount the swap set, not the coach's exercise.
   const w = raw.swappedName ? { name: str(raw.swappedName), calories: '', duration: str(ex.duration), distance: str(ex.distance) } : raw;
   if (inStrength && (ex.isPercentageBased || ex.weight || !(str(w.calories) || CARDIO_NAME.test(str(w.name))))) return null;
-  return cardioGoal(ex, n, str(w.name), w);
+  return cardioGoal(ex, n, str(w.name), w, last);
 }
 
 // Is this a cardio machine or a run? The swap screen starts a ski erg on time (Glen, 2026-12-11).
@@ -118,7 +128,7 @@ function strengthRows(raw, ex, maxes, last) {
   const each = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
 
   // A bike for calories, or a timed row, inside a superset: the same goal rule as on its own.
-  const goal = cardioGoalFor(raw, ex, count, true);
+  const goal = cardioGoalFor(raw, ex, count, true, last);
   if (goal) return { target: `${plural(count, 'set')} of ${goal.what}${tail}`, rows: goal.rows };
   if (!ex.isPercentageBased && (ex.duration || ex.distance)) {
     const what = join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]);
@@ -222,7 +232,7 @@ function prepareExercise(raw, index, type, ctx) {
       weightText(ex.weight), str(ex.speed) && unit(ex.speed, ex.speedUnit, 'mph'), str(ex.incline) && `incline ${str(ex.incline)}`,
       str(ex.calories) && `${str(ex.calories)} cal`,
     ]);
-    const goal = cardio ? cardioGoalFor(raw, ex, n, false) : null;
+    const goal = cardio ? cardioGoalFor(raw, ex, n, false, ctx.last?.[(str(raw.swappedName) || str(raw.name)).toLowerCase()]) : null;
     const picked = raw.swappedName ? swapBox(raw, ex, units) : null;
     if (goal) {
       rows = goal.rows;

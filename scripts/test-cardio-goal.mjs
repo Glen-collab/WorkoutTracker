@@ -39,3 +39,24 @@ console.log(bad + ' failed');
   const f = hold.rows.map((r) => r.fields.map((x) => `${x.name}=${x.hint}`).join(',')).join(' ');
   console.log((f === 'weight=3,duration=30 sec weight=3,duration=30 sec weight=3,duration=30 sec' ? 'PASS' : 'FAIL') + ' a loaded hold: weight and time each set (' + f + ')');
 }
+// Last time's number as the gray hint, never a value (Glen, 2026-12-18).
+{
+  const hints = (type, ex, last) => JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type, exercises: [ex] }] } }, week: 1, day: 1, maxes: {}, last })))[0].exercises[0].rows.map((r) => r.fields.map((f) => f.hint).join('|'));
+  const ski = { name: 'SkiErg', distance: '100', distanceUnit: 'm', sets: 3 };
+  let h = hints('superset', ski, { skierg: { durations: ['1:52', '115', ''] } });
+  let ok = JSON.stringify(h) === '["last 1 min 52 sec|100 m","last 1 min 55 sec|100 m","Time|100 m"]';
+  console.log((ok ? 'PASS' : 'FAIL') + ' SkiErg 3 x 100 m: last time per set, "115" read as seconds, a blank set stays "Time" (' + h + ')'); if (!ok) bad++;
+  h = hints('superset', ski, {});
+  ok = JSON.stringify(h) === '["Time|100 m","Time|100 m","Time|100 m"]';
+  console.log((ok ? 'PASS' : 'FAIL') + ' no last time: unchanged (' + h + ')'); if (!ok) bad++;
+  h = hints('conditioning', { name: 'Assault Bike', duration: '10', durationUnit: 'min', setsCount: '1' }, { 'assault bike': { calorieSets: ['142'] } });
+  ok = h[0] === 'last 142 cal|10 min';
+  console.log((ok ? 'PASS' : 'FAIL') + ' 10 min bike: last calories (' + h + ')'); if (!ok) bad++;
+  h = hints('conditioning', { name: 'Rowing Machine', duration: '10', durationUnit: 'min', distanceUnit: 'm' }, { 'rowing machine': { distances: ['2400'] } });
+  ok = h[0] === 'last 2400 m|10 min';
+  console.log((ok ? 'PASS' : 'FAIL') + ' 10 min row: last meters (' + h + ')'); if (!ok) bad++;
+  const row = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [ski] }] } }, week: 1, day: 1, maxes: {}, last: { skierg: { durations: ['1:52'] } } })))[0].exercises[0].rows[0];
+  ok = !('value' in row.fields[0]) && row.fields[0].key === '0-duration';
+  console.log((ok ? 'PASS' : 'FAIL') + ' the hint is not a value (' + JSON.stringify(row.fields[0]) + ')'); if (!ok) bad++;
+  console.log(bad + ' failed (with last-time checks)');
+}
