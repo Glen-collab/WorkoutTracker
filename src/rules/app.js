@@ -4,7 +4,7 @@ import { isFunctional } from '../components/program/DailyTonnage';
 import { calculateWeight, get1RM, getBlockTypeName, getCircuitTypeName } from '../utils/trackerHelpers';
 import { computeTargetTime } from '../utils/sprintTargets';
 import { dumbbells, weightFactor, weightSide } from './exerciseFacts';
-import { CARDIO_NAME, defaultUnits, machineIn, metricsFromLog, plannedStats, readTime, timeText, toMeters, workoutStats } from './metrics';
+import { CARDIO_NAME, defaultUnits, machineIn, metricsFromLog, plannedStats, plannedVolume, readTime, timeText, toMeters, workoutStats } from './metrics';
 import { applySwaps, buildWorkoutData, normalizeExercise } from './workoutRules';
 import { swapChoices, swapLastWeek } from './swaps';
 import { getExerciseDefaults } from '../data/exerciseDefaults';
@@ -351,6 +351,9 @@ export function counts(json) {
   return JSON.stringify({ lbs: stats.tonnage, sets, weight: plain ? w : 0, reps: plain ? r : 0,
     factor: weightFactor({ ...ex, name: str(exercise.name) }), bodyPct: Number(str(ex.bodyweightPct)) || 0 });
 }
+
+// The builder's Volume page: { blocks, maxes } -> one entry per exercise (metrics.js plannedVolume).
+export const volume = (json) => { const { blocks, maxes } = JSON.parse(json); return JSON.stringify(plannedVolume(blocks, maxes)); };
 
 export const history = (json) => JSON.stringify(metricsFromLog(JSON.parse(json)));
 

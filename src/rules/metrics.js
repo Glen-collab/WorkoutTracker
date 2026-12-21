@@ -277,6 +277,39 @@ export function plannedStats(blocks, maxes, profile) {
   return workoutStats({ blocks, tracking, maxes, profile });
 }
 
+/**
+ * The builder's Volume page (Glen, 2026-12-21: "count it like you suggested"): each exercise of a
+ * day done as written, by the same rules as a logged workout. Pounds only from a weight or % the
+ * coach wrote; warm-up, mobility and cool-down left out; body-weight work as reps (the builder has
+ * no body weight to turn a % into pounds); cardio as its own time, distance and written calories.
+ * One entry per exercise, in order: { name, type, easy } or { name, type, lifted, reps, core,
+ * hold_sec, cardio, cardio_sec, meters, calories, body_pct }.
+ */
+export function plannedVolume(blocks, maxes) {
+  const out = [];
+  (blocks || []).forEach((block) => {
+    const type = block.type || 'straight-set';
+    if (type === 'theme') return;
+    (Array.isArray(block.exercises) ? block.exercises : []).forEach((raw) => {
+      const name = str(raw.name);
+      if (EASY.includes(type)) { out.push({ name, type, easy: true }); return; }
+      const m = plannedStats([{ ...block, exercises: [raw] }], maxes || {}, {}).metrics;
+      const ex = normalizeExercise(raw, raw);
+      const cardio = CARDIO.includes(type) || machineIn(type, name);
+      const written = (typeof ex.sets === 'number' && ex.sets > 0 ? ex.sets : 0) || parseInt(ex.setsCount) || parseInt(ex.sets) || 1;
+      const count = written > 1 ? written : (type === 'circuit' && parseInt(block.rounds)) || 1;
+      out.push({
+        name, type, lifted: m.lifted, reps: m.reps, core: m.core, hold_sec: m.hold_sec, cardio,
+        cardio_sec: cardio ? m.cardio_sec : 0,
+        meters: cardio ? Object.values(m.meters).reduce((a, b) => a + b, 0) : 0,
+        calories: cardio ? Math.round(num(ex.calories) * count) : 0,
+        body_pct: num(ex.bodyweightPct),
+      });
+    });
+  });
+  return out;
+}
+
 // A workout logged before this file existed, worked out the same way. The log left out
 // parts of the plan (percents, units), so `plan` is that day's blocks from the program.
 // `minutes` and `effort` are the ones saved with it (volume_stats.metrics), when it is re-counted
