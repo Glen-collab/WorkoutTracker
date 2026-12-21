@@ -220,23 +220,27 @@ export default function OneOnOnePickerScreen() {
   // gets the program box when tapped.
   const load = (c) => { if (!c.access_code) openSwitch(c); };
 
+  // Picking someone from search asks to add them to the 1-on-1 list, with their program
+  // (their current one to start). Nothing starts on the coach's phone: workouts are run in the
+  // app (Glen, 2026-12-21: "I want to put them on without starting their workout on my phone").
+  const [pinProgram, setPinProgram] = useState('');
   const pickFromSearch = (c) => {
     if (folderEmails.has((c.email || '').toLowerCase())) { setSearch(''); return; }
-    setPendingPin(c);   // offer to keep them in the folder
+    setPinProgram(c.access_code || ''); setErr(''); ensurePrograms();
+    setPendingPin(c);
   };
 
   const confirmPin = async (keep) => {
     const c = pendingPin;
-    setPendingPin(null);
-    if (keep) {
-      try {
-        await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: c.access_code }),
-        });
-      } catch { /* best-effort */ }
-      setSearch(''); loadFolder();
-    }
+    if (!keep) { setPendingPin(null); setErr(''); return; }
+    try {
+      const r = await tabletFetch(`${KIOSK_BASE}oneonone-folder/add`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coach: coachCode, email: c.email, name: c.name, access_code: pinProgram || null }),
+      });
+      if (!r.ok) { setErr((await r.json().catch(() => ({}))).error || `Could not add ${c.name}. Try again.`); return; }
+    } catch { setErr(`No connection. ${c.name} was not added.`); return; }
+    setPendingPin(null); setErr(''); setSearch(''); loadFolder();
   };
 
   const toggleSel = (email) => setSelected((s) => ({ ...s, [email]: !s[email] }));
@@ -622,12 +626,23 @@ export default function OneOnOnePickerScreen() {
       {pendingPin && (
         <div style={styles.overlay}>
           <div style={styles.modal}>
-            <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '8px' }}>Keep {pendingPin.name} in your folder?</div>
-            <p style={{ fontSize: '14px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '18px' }}>
-              They’ll stay pinned at the top of your 1-on-1 list for quick access.
+            <div style={{ fontSize: '17px', fontWeight: 800, marginBottom: '8px' }}>Add {pendingPin.name} to your 1-on-1 list?</div>
+            <p style={{ fontSize: '14px', color: 'rgba(20,22,28,0.7)', lineHeight: 1.4, marginBottom: '14px' }}>
+              They’ll be on your list, and your programs open for them in the app. Nothing starts now.
             </p>
-            <button style={styles.primaryBtn} onClick={() => confirmPin(true)}>Keep &amp; start workout</button>
-            <button style={styles.linkBtn} onClick={() => confirmPin(false)}>Just start, don’t pin</button>
+            <div style={styles.fieldLabel}>Program</div>
+            {programs === null ? <div style={styles.status}>Loading programs…</div> : (
+              <select style={styles.search} value={pinProgram} onChange={(e) => setPinProgram(e.target.value)}>
+                <option value="">No program yet</option>
+                {pinProgram && !programs.some((p) => p.access_code === pinProgram) && (
+                  <option value={pinProgram}>Their current program ({pinProgram})</option>
+                )}
+                <ProgramOptions programs={programs} />
+              </select>
+            )}
+            {err && <div style={styles.errorBox}>{err}</div>}
+            <button style={styles.primaryBtn} onClick={() => confirmPin(true)}>Add to my list</button>
+            <button style={styles.linkBtn} onClick={() => confirmPin(false)}>Cancel</button>
           </div>
         </div>
       )}
