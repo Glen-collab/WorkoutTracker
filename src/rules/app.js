@@ -177,6 +177,15 @@ function strengthRows(raw, ex, maxes, last) {
     };
   }
   if (ex.isPercentageBased && pcts.length && base === 'manual') {
+    // A hold or a carry with no reps: weight and time, "Pick your weight, 3 sets of 40 yd" (Glen, 2026-12-23).
+    const far = join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]);
+    if (far && !repsAt(0)) {
+      return {
+        target: `Pick your weight, ${plural(pcts.length, 'set')} of ${far}${tail}`,
+        rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]),
+          field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+      };
+    }
     return {
       target: `Pick your weight, ${plural(pcts.length, 'set')}${tail}`,
       rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]), field(i, 'reps', repsAt(i))), ...extras(i)]),
@@ -223,6 +232,15 @@ function strengthRows(raw, ex, maxes, last) {
   // "65 lbs each arm": the side goes with the weight, so nobody wonders if it's both together.
   const sided = side && /^\d+(\.\d+)?$/.test(str(ex.weight));
   const repsTail = sided && side !== 'in each hand' ? '' : tail;
+  // A carry off a max that isn't saved yet: still "3 sets of 60 yd", with weight and time boxes (Glen, 2026-12-23).
+  const farNoMax = needsMax && !reps ? join([unit(ex.duration, ex.durationUnit, 'sec'), unit(ex.distance, ex.distanceUnit, 'yd')]) : '';
+  if (farNoMax) {
+    return { needsMax,
+      target: join([`${plural(n, 'set')} of ${farNoMax}${repsTail}`, str(ex.weight) && !isBodyWeight(ex.weight) && (sided ? `${weightText(ex.weight)} ${side}` : `weight: ${weightText(ex.weight)}`)]),
+      rows: each(n, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i] || str(ex.weight)),
+        field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+    };
+  }
   return { needsMax,
     target: join([`${plural(n, 'set')}${reps ? ` of ${reps}` : ''}${repsTail}`, str(ex.weight) && (isBodyWeight(ex.weight) ? 'body weight'
       : sided ? `${weightText(ex.weight)} ${side}` : `weight: ${weightText(ex.weight)}`)]),

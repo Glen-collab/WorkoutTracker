@@ -29,4 +29,20 @@ const bike = (o) => JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: 
 check('Assault Bike 4 min: no 15 cal added', bike({ duration: '4', durationUnit: 'min' }).target === '4 min', bike({ duration: '4', durationUnit: 'min' }).target);
 check('Assault Bike with nothing written: the library 15 cal', bike({}).target === '15 cal', bike({}).target);
 check('Assault Bike 20 cal: stays 20', bike({ calories: '20' }).target === '20 cal', bike({ calories: '20' }).target);
+// The builder saves 0 reps on each set of a carry off a max (Glen, 2026-12-23, Hybrid Athlete week 5).
+const zero = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [
+  carry('Farmers Carry', { distance: '60', setsCount: '4', weight: '', sets: [1, 2, 3].map(() => ({ reps: 0, percentage: 35, manualWeight: null })) }),
+  carry('Farmers Carry', { sets: [1, 2, 3].map(() => ({ reps: '0', percentage: 30 })) })] }] } }, week: 1, day: 1, maxes: { bench: 275 } })))[0].exercises;
+check('0 reps on each set: read by the distance, not "3 sets of 0"', zero[0].target === '3 sets of 60 yd with 95 lbs in each hand, off your 275 bench press', zero[0].target);
+check('0 reps: weight and time boxes, no reps box', zero[0].rows.every((r) => r.fields.map((f) => `${f.name}:${f.hint}`).join() === 'weight:95,duration:Time'), zero[0].rows);
+check('"0" as text reads the same', zero[1].target === '3 sets of 40 yd with 85 lbs in each hand, off your 275 bench press', zero[1].target);
+const noMax = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [
+  carry('Farmers Carry', { distance: '60', sets: [1, 2, 3].map(() => ({ reps: 0, percentage: 35 })) })] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises[0];
+check('no bench max yet: still 60 yd, asks for the max', noMax.target.startsWith('3 sets of 60 yd') && noMax.needsMax === 'bench', [noMax.target, noMax.needsMax]);
+check('no bench max yet: weight and time boxes', noMax.rows.every((r) => r.fields.map((f) => f.name).join() === 'weight,duration'), noMax.rows);
+const pick = JSON.parse(prepare(JSON.stringify({ program: { allWorkouts: { '1-1': [{ type: 'superset', exercises: [
+  { name: 'Hollow Hold', duration: '30', durationUnit: 'sec', isPercentageBased: true, baseMax: 'manual', sets: [1, 2, 3].map(() => ({ reps: 0, percentage: 70 })) },
+  carry('Suitcase Carry', { baseMax: 'manual', sets: [1, 2, 3].map(() => ({ reps: 0, percentage: 10 })) })] }] } }, week: 1, day: 1, maxes: {} })))[0].exercises;
+check('pick your weight, a hold: weight and its time', pick[0].target === 'Pick your weight, 3 sets of 30 sec' && pick[0].rows.every((r) => r.fields.map((f) => `${f.name}:${f.hint ?? ''}`).join() === 'weight:,duration:30 sec'), [pick[0].target, pick[0].rows]);
+check('pick your weight, a carry: by the distance', pick[1].target.startsWith('Pick your weight, 3 sets of 40 yd') && pick[1].rows[0].fields.map((f) => f.name).join() === 'weight,duration', [pick[1].target, pick[1].rows[0]]);
 console.log(bad + ' failed');

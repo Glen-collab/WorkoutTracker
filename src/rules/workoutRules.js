@@ -25,7 +25,9 @@ export function normalizeExercise(exercise, { swappedName, swappedSets, swappedR
     // (1RM-based) or bodyweight/manual-weight (just reps per set). Either
     // way we flatten into repsPerSet and a numeric sets count so the rest
     // of the renderer doesn't have to know about the array shape.
-    ex.repsPerSet = ex.sets.map(s => s?.reps);
+    // A set saved with 0 reps asks for no reps: the builder writes 0 on a carry off a max
+    // (Glen, 2026-12-23: "Farmers Carry 35% of bench, 60 yd" read "3 sets of 0").
+    ex.repsPerSet = ex.sets.map(s => (String(s?.reps ?? '').trim() === '0' ? '' : s?.reps));
     if (ex.sets[0]?.percentage != null) {
       ex.percentages = ex.sets.map(s => s.percentage);
       ex.dropPercentages = ex.sets.map(s => s.dropPercentage);
