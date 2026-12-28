@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
-import { cardioGoalFor, weightText, isBodyWeight, timeRead } from '../../rules/app';
+import { cardioGoalFor, weightText, isBodyWeight, timeRead, liftInConditioning } from '../../rules/app';
 import { defaultUnits } from '../../rules/metrics';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
@@ -284,13 +284,6 @@ export default function ExerciseCard({
   const [showAllCat, setShowAllCat] = useState(false);
   const [swapOwn, setSwapOwn] = useState('');
 
-  const isStrength = ['straight-set', 'superset', 'triset'].includes(blockType);
-  const isCardio = blockType === 'cardio';
-  const isMovement = blockType === 'movement' || blockType === 'conditioning';
-  const isCircuit = blockType === 'circuit';
-  const isWarmup = ['warmup', 'mobility', 'cooldown', 'core', 'abs', 'finisher'].includes(blockType);
-  // Fallback: if no specific type matches, treat as generic exercise
-  const isGeneric = !isStrength && !isCardio && !isMovement && !isCircuit && !isWarmup;
 
   // Normalize builder format: sets may be objects [{id, reps, percentage, ...}]
   // Convert to flat percentages/repsPerSet arrays the tracker expects
@@ -298,6 +291,16 @@ export default function ExerciseCard({
   const normalizedEx = normalizeExercise(exercise, { swappedName, swappedSets, swappedReps });
   // Use normalizedEx for rendering
   const ex = normalizedEx;
+  // A lift or timed move in a Conditioning block gets set-by-set boxes like a superset, the same
+  // rule the app uses (rules/app.js liftInConditioning; Glen, 2026-12-27).
+  const condLift = liftInConditioning({ ...exercise, swappedName }, ex, blockType);
+  const isStrength = ['straight-set', 'superset', 'triset'].includes(blockType) || condLift;
+  const isCardio = blockType === 'cardio';
+  const isMovement = (blockType === 'movement' || blockType === 'conditioning') && !condLift;
+  const isCircuit = blockType === 'circuit';
+  const isWarmup = ['warmup', 'mobility', 'cooldown', 'core', 'abs', 'finisher'].includes(blockType);
+  // Fallback: if no specific type matches, treat as generic exercise
+  const isGeneric = !isStrength && !isCardio && !isMovement && !isCircuit && !isWarmup;
   // Cardio with a goal: 3 x 5 cal -> a time per set; 10 min on a bike -> calories (Glen, 2026-12-08).
   // The same rule the app uses, from what the trainer wrote (not the library's defaults).
   const goalCount = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(exercise?.setsCount) || parseInt(ex.setsCount) || 1);

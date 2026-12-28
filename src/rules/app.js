@@ -193,7 +193,10 @@ function strengthRows(raw, ex, maxes, last) {
   }
   const oneRM = ex.isPercentageBased ? get1RM(ex.name, maxes, base) : 0;
   // No max yet: say which one, so the app can ask for it right here (Glen, 2026-12-09).
-  const needsMax = ex.isPercentageBased && pcts.length && !(oneRM > 0) ? maxKey(ex.name, base) : '';
+  // Asked once: after they log a weight, last week's weight fills the box and the ask goes away
+  // (Glen, 2026-12-27: "just ask the first week ... it will carry over to the next week").
+  const hadWeight = (last?.weights || []).some((w) => str(w));
+  const needsMax = ex.isPercentageBased && pcts.length && !(oneRM > 0) && !hadWeight ? maxKey(ex.name, base) : '';
   // Which hand the weight goes in: "85 lbs in each hand" (Glen, 2026-12-18).
   const side = weightSide({ ...ex, name: str(raw.swappedName) || str(raw.name) });
   if (ex.isPercentageBased && pcts.length && oneRM > 0) {
@@ -250,6 +253,19 @@ function strengthRows(raw, ex, maxes, last) {
   };
 }
 
+// A lift or a timed move in a Conditioning block runs as plain sets, each with its own boxes,
+// as in a superset: "3 sets of 20" box jumps, "3 sets of 60 sec" battle ropes. Rounds for time,
+// AMRAP and EMOM are the Circuit / MetCon block. A run, a machine, a distance or calories keeps
+// the cardio boxes, and so does anything with no reps or time written (Glen, 2026-12-27).
+export function liftInConditioning(raw, ex, type) {
+  // A swap keeps the one box its amount asks for (swapBox); a bare "Row" is the rowing machine.
+  if (type !== 'conditioning' || raw.isUserDefined || ex.sprintDistance || str(raw.swappedName)) return false;
+  const name = str(ex.name);
+  if (CARDIO_NAME.test(name) || /^row(ing)?$/i.test(name) || machineIn(type, name) || str(ex.distance) || str(ex.calories)) return false;
+  const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
+  return /\d/.test(str(ex.reps)) || (/\d/.test(str(ex.duration)) && n > 1);
+}
+
 function prepareExercise(raw, index, type, ctx) {
   const ex = normalizeExercise(raw, raw);
   if (raw.swappedName) ex.name = str(raw.swappedName);   // its boxes go by what's being done
@@ -269,8 +285,15 @@ function prepareExercise(raw, index, type, ctx) {
     const goal = computeTargetTime(ctx.sprintPBs?.[ex.sprintDistance], ex.targetPct);
     target = join([`${plural(n, 'sprint')} of ${ex.sprintDistance}`, str(ex.targetPct) && `${str(ex.targetPct).replace('%', '')}% effort`, goal && `goal ${goal}`]);
     rows = Array.from({ length: n }, (_, i) => row(`Sprint ${i + 1}`, field(i, 'sprintTime', 'Time')));
-  } else if (strength) {
-    ({ target, rows, needsMax } = strengthRows(raw, ex, ctx.maxes, ctx.last?.[(str(raw.swappedName) || str(raw.name)).toLowerCase()]));
+  } else if (strength || liftInConditioning(raw, ex, type)) {
+    // In a Conditioning block only the coach's own "each leg" counts: the library's was
+    // never shown there, and "30 sec each leg" on high knees is wrong.
+    let exq = strength ? ex : { ...ex, qualifier: str(raw.qualifier) };
+    // "30 sec" or "2 min" typed in the reps box there is a time: a time box per set.
+    if (!strength && /\d\s*(s|sec|secs|seconds?|min|mins|minutes?)\b/i.test(str(ex.reps)) && !/\d/.test(str(ex.duration))) {
+      exq = { ...exq, duration: str(ex.reps), durationUnit: '', reps: '' };
+    }
+    ({ target, rows, needsMax } = strengthRows(raw, exq, ctx.maxes, ctx.last?.[(str(raw.swappedName) || str(raw.name)).toLowerCase()]));
   } else {
     const n = (typeof ex.sets === 'number' && ex.sets) || parseInt(ex.setsCount) || 0;
     const cardio = ['conditioning', 'cardio', 'movement'].includes(type);
