@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { normalizeExercise } from '../../rules/workoutRules';
-import { cardioGoalFor, weightText, isBodyWeight, timeRead, liftInConditioning } from '../../rules/app';
+import { cardioGoalFor, weightText, isBodyWeight, timeRead, liftInConditioning, untimedDistance } from '../../rules/app';
 import { defaultUnits } from '../../rules/metrics';
 import { get1RM, calculateWeight } from '../../utils/trackerHelpers';
 import TrackingInputs from './TrackingInputs';
@@ -597,6 +597,7 @@ export default function ExerciseCard({
       const dUnit = getUnitLabel(ex.durationUnit, 'sec');
       const distUnit = getUnitLabel(ex.distanceUnit, 'yd');
       const showWeight = !!ex.weight && !isBodyWeight(ex.weight);   // loaded carry / weighted hold (BWT is not a load)
+      const showClock = !untimedDistance(ex, swappedName || exercise.name);   // walking lunges: the yards, not the time
       const isActualHold = /\b(plank|wall\s?sit|dead\s?hang|hang|l-?sit|hollow|bridge|superman|iso|isometric|hold)\b/i.test(ex.name || '');
       const timedLabel = showWeight ? 'Loaded — for time/distance' : (isActualHold ? 'Hold for time' : 'For time/distance');
       // The fixed prescription shown as a blue line (no input needed).
@@ -612,7 +613,7 @@ export default function ExerciseCard({
             <div style={s.timedTarget}>{targetBits.join('  ·  ')}{ex.qualifier ? ` ${ex.qualifier}` : ''}</div>
           )}
           {/* Each set: the weight when loaded, and how long it went (a hold: 0:16, then 0:30). Glen, 2026-12-08. */}
-          {Array.from({ length: tSets }).map((_, si) => (
+          {(showWeight || showClock) && Array.from({ length: tSets }).map((_, si) => (
             <div key={si}>
               <div style={s.setLabel}>Set {si + 1}</div>
               <div style={{ display: 'flex', gap: '8px' }}>
@@ -627,7 +628,7 @@ export default function ExerciseCard({
                     readOnly={inputLocked}
                   />
                 )}
-                <input
+                {showClock && <input
                   type="text"
                   placeholder={ex.duration ? `Time (${formatWithUnit(ex.duration, dUnit)})` : 'Time, like 1:19'}
                   value={getTrack(si, 'duration')}
@@ -635,9 +636,9 @@ export default function ExerciseCard({
                   onBlur={(e) => onUpdateTracking(blockIndex, exIndex, si, 'duration', e.target.value)}
                   style={{ ...s.condInput, flex: 1, marginBottom: '6px', ...lockStyle }}
                   readOnly={inputLocked}
-                />
+                />}
               </div>
-              {timeBack(si)}
+              {showClock && timeBack(si)}
             </div>
           ))}
           {renderMarkButton()}

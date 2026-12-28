@@ -126,12 +126,20 @@ function maxKey(name, base) {
   return '';
 }
 
+// Walking lunges for distance: the yards are the work, not the clock, so no Time box, only the weight
+// when loaded (Glen, 2026-12-28: "the lunges isn't a time thing"). A lunge given a time keeps it.
+export function untimedDistance(ex, name) {
+  return /\blunges?\b/i.test(str(name) || str(ex?.name)) && /\d/.test(str(ex?.distance)) && !/\d/.test(str(ex?.duration));
+}
+
 function strengthRows(raw, ex, maxes, last) {
   const count = (typeof ex.sets === 'number' && ex.sets > 0) ? ex.sets : (parseInt(ex.setsCount) || parseInt(ex.sets) || 1);
   const q = str(ex.qualifier);
   const dropType = q === 'drop set' || q === 'strip set';
   const tail = q && !dropType ? ` ${q}` : '';
   const each = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+  const noClock = untimedDistance(ex, str(raw.swappedName) || str(raw.name));
+  const clock = (i) => !noClock && field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time');
 
   // A bike for calories, or a timed row, inside a superset: the same goal rule as on its own.
   const goal = cardioGoalFor(raw, ex, count, true, last);
@@ -145,7 +153,7 @@ function strengthRows(raw, ex, maxes, last) {
       // The target is the gray hint; a loaded one keeps its weight box.
       rows: each(count, (i) => [row(`Set ${i + 1}`,
         ...(ex.weight && !isBodyWeight(ex.weight) ? [field(i, 'weight', ex.weight)] : []),
-        field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+        clock(i))].filter((r) => r.fields.length)),
     };
   }
   // A swap with distance or time picked and the number left blank: a box per set for it.
@@ -183,7 +191,7 @@ function strengthRows(raw, ex, maxes, last) {
       return {
         target: `Pick your weight, ${plural(pcts.length, 'set')} of ${far}${tail}`,
         rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i]),
-          field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+          clock(i))].filter((r) => r.fields.length)),
       };
     }
     return {
@@ -212,7 +220,7 @@ function strengthRows(raw, ex, maxes, last) {
         // The qualifier already went with the weight ("85 lbs each"): don't say it twice.
         target: `${plural(pcts.length, 'set')} of ${far}${load}${side && side !== 'in each hand' ? '' : tail}, off your ${oneRM} ${lift}`,
         rows: each(pcts.length, (i) => [row(`Set ${i + 1}`, field(i, 'weight', weight(pcts[i])),
-          field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+          clock(i))].filter((r) => r.fields.length)),
       };
     }
     // The same reps and weight every set: say it plainly, "3 sets of 12, 55 lbs each arm, off your
@@ -241,7 +249,7 @@ function strengthRows(raw, ex, maxes, last) {
     return { needsMax,
       target: join([`${plural(n, 'set')} of ${farNoMax}${repsTail}`, str(ex.weight) && !isBodyWeight(ex.weight) && (sided ? `${weightText(ex.weight)} ${side}` : `weight: ${weightText(ex.weight)}`)]),
       rows: each(n, (i) => [row(`Set ${i + 1}`, field(i, 'weight', last?.weights?.[i] || str(ex.weight)),
-        field(i, 'duration', ex.duration ? unit(ex.duration, ex.durationUnit, 'sec') : 'Time'))]),
+        clock(i))].filter((r) => r.fields.length)),
     };
   }
   return { needsMax,
