@@ -1243,7 +1243,8 @@ export default function ExerciseCard({
     if (inputLocked) return null;
     const cat = getExerciseByName(ex.name)?.category;
     const q = swapSearch.trim().toLowerCase();
-    const { results } = swapChoices(getExerciseList(), ex.name, q);
+    // The website has no amount screen, so the coach's own exercise again would change nothing.
+    const results = swapChoices(getExerciseList(), ex.name, q).results.filter((e) => e.name.toLowerCase() !== String(ex.name || '').toLowerCase());
     const capped = (!q && !showAllCat) ? results.slice(0, 10) : results;
     // "same muscle" read wrong once this covered mobility and movement drills.
     const heading = q ? 'Matches' : (cat ? 'Similar exercises' : 'Search for an exercise');

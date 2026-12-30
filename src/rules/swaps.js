@@ -23,8 +23,11 @@ export function swapChoices(list, name, query) {
   const all = Array.isArray(list) ? list : [];
   const self = str(name).toLowerCase();
   const q = str(query).toLowerCase();
-  if (q) return { heading: 'Matches', results: all.filter((e) => e.name.toLowerCase().includes(q) && e.name.toLowerCase() !== self).slice(0, 40) };
+  // The coach's own exercise is on the list too, first: picking it keeps the exercise and changes
+  // only the amount (Glen, 2026-12-30: "I tried swapping it for assault bike again to change the calories").
   const cur = all.find((e) => e.name.toLowerCase() === self);
+  const first = (rs) => (cur ? [cur, ...rs] : rs);
+  if (q) return { heading: 'Matches', results: first(all.filter((e) => e.name.toLowerCase().includes(q) && e.name.toLowerCase() !== self)).filter((e) => e !== cur || e.name.toLowerCase().includes(q)).slice(0, 40) };
   const cat = cur?.category;
   if (!cat) return { heading: 'Search for an exercise', results: [] };
   const mvs = cur.movement || [];
@@ -43,5 +46,5 @@ export function swapChoices(list, name, query) {
     results = all.filter((e) => sameCat(e) && e.sub === cur.sub);
     if (results.length < 5) results = all.filter(sameCat);
   } else results = all.filter(sameCat);
-  return { heading: 'Similar exercises', results };
+  return { heading: 'Similar exercises', results: first(results) };
 }

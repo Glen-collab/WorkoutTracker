@@ -79,7 +79,7 @@ export function weightText(v) {
 
 export function cardioGoalFor(raw, ex, n, inStrength, last) {
   // A swap is judged by what was swapped in and the amount the swap set, not the coach's exercise.
-  const w = raw.swappedName ? { name: str(raw.swappedName), calories: '', duration: str(ex.duration), distance: str(ex.distance) } : raw;
+  const w = raw.swappedName ? { name: str(raw.swappedName), calories: str(ex.calories), duration: str(ex.duration), distance: str(ex.distance) } : raw;
   if (inStrength && (ex.isPercentageBased || ex.weight || !(str(w.calories) || CARDIO_NAME.test(str(w.name))))) return null;
   return cardioGoal(ex, n, str(w.name), w, last);
 }
@@ -108,13 +108,17 @@ export function swapStart(json) {
 // cardio boxes don't fit: one box for what the swap screen picked, its number as the hint
 // (Glen, 2026-12-12: Lunge Matrix -> Prowler in a circuit left nothing to fill in).
 // A measure picked with its number left blank still gets its box, the unit as the hint.
-function swapBox(raw, ex, units) {
-  const dur = str(ex.duration), far = str(ex.distance), reps = str(ex.reps);
-  if (far) return row('Distance', field(0, 'distance', unit(far, ex.distanceUnit, units.distance)));
-  if (dur) return row('Time', field(0, 'duration', unit(dur, ex.durationUnit, units.time)));
-  if (str(raw.swappedDistanceUnit)) return row('Distance', field(0, 'distance', str(raw.swappedDistanceUnit)));
-  if (str(raw.swappedDurationUnit)) return row('Time', field(0, 'duration', str(raw.swappedDurationUnit)));
-  if (reps) return row('Reps', field(0, 'reps', reps));
+// In a Conditioning block each set gets its own (Glen, 2026-12-30: "only one block for the sets
+// instead of three"); a circuit or an AMRAP keeps one, it has rounds, not sets.
+function swapBox(raw, ex, units, i = 0, label = '') {
+  const dur = str(ex.duration), far = str(ex.distance), reps = str(ex.reps), cal = str(ex.calories);
+  const box = (name, f) => row(label || name, f);
+  if (cal) return box('Calories', field(i, 'calories', `${cal} cal`));
+  if (far) return box('Distance', field(i, 'distance', unit(far, ex.distanceUnit, units.distance)));
+  if (dur) return box('Time', field(i, 'duration', unit(dur, ex.durationUnit, units.time)));
+  if (str(raw.swappedDistanceUnit)) return box('Distance', field(i, 'distance', str(raw.swappedDistanceUnit)));
+  if (str(raw.swappedDurationUnit)) return box('Time', field(i, 'duration', str(raw.swappedDurationUnit)));
+  if (reps) return box('Reps', field(i, 'reps', reps));
   return null;
 }
 
@@ -316,6 +320,8 @@ function prepareExercise(raw, index, type, ctx) {
     const picked = raw.swappedName ? swapBox(raw, ex, units) : null;
     if (goal) {
       rows = goal.rows;
+    } else if (picked && type === 'conditioning' && n > 1) {
+      rows = Array.from({ length: n }, (_, i) => swapBox(raw, ex, units, i, `Set ${i + 1}`));
     } else if (picked) {
       rows = [picked];
     } else if (cardio) {
@@ -339,7 +345,8 @@ function prepareExercise(raw, index, type, ctx) {
     index, name, target: str(target), rows, needsMax: needsMax || '', each: dumbbells({ ...ex, name }) === 2, side: weightSide({ ...ex, name }),
     // What the swap screen starts from: this exercise as it stands now.
     amount: { sets: String(parseInt(ex.setsCount) || (typeof ex.sets === 'number' ? ex.sets : 0) || ''), reps: str(ex.reps) || str(ex.repsPerSet?.[0]),
-      duration: str(ex.duration), durationUnit: str(ex.durationUnit), distance: str(ex.distance), distanceUnit: str(ex.distanceUnit) },
+      duration: str(ex.duration), durationUnit: str(ex.durationUnit), distance: str(ex.distance), distanceUnit: str(ex.distanceUnit),
+      calories: str(ex.calories) },
     // What the coach wrote, when the client has swapped it for something else.
     from: raw.swappedName ? str(raw.name) : '', prescribed: str(raw.name),
     notes: join([str(ex.notes), str(ex.tempo) && `Tempo ${str(ex.tempo)}`, str(ex.rest) && `Rest ${str(ex.rest)}`, str(ex.targetRpe) && `Effort ${str(ex.targetRpe)} of 10`], '\n'),

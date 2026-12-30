@@ -8,7 +8,7 @@ import { swapApplies } from './swaps';
 
 // Builder format -> the flat shape everything else reads.
 export function normalizeExercise(exercise, { swappedName, swappedSets, swappedReps, swappedDuration, swappedDurationUnit,
-  swappedDistance, swappedDistanceUnit } = {}) {
+  swappedDistance, swappedDistanceUnit, swappedCalories } = {}) {
   const ex = applyExerciseDefaults({ ...exercise });
   // Toggling "Enable %" back OFF in the builder leaves the per-set rows
   // behind, so a 3x15 accessory can still carry one orphaned
@@ -51,7 +51,10 @@ export function normalizeExercise(exercise, { swappedName, swappedSets, swappedR
       weight: '', bodyweightPct: '', calories: '', qualifier: '', dropPercentages: null, dropRepsPerSet: null,
       stripPercentages: null, stripRepsPerSet: null, reps });
     const s = (v) => String(v ?? '').trim();
-    if (s(swappedDuration)) {
+    // Calories on a bike or a rower (Glen, 2026-12-30: "there wasn't calories on the reps, time or distance").
+    if (s(swappedCalories)) {
+      Object.assign(ex, { calories: s(swappedCalories), duration: '', distance: '', reps: '' });
+    } else if (s(swappedDuration)) {
       Object.assign(ex, { duration: s(swappedDuration), durationUnit: s(swappedDurationUnit) || 'sec', distance: '', reps: '' });
     } else if (s(swappedDistance)) {
       Object.assign(ex, { distance: s(swappedDistance), distanceUnit: s(swappedDistanceUnit) || 'm', duration: '', reps: '' });
@@ -80,7 +83,7 @@ export function applySwaps(blocks, swaps, week, day) {
         if (s.sets) ex.swappedSets = String(s.sets);
         if (s.reps) ex.swappedReps = String(s.reps);
         // How much of it: a time or a distance instead of reps (Glen, 2026-12-11).
-        for (const k of ['duration', 'durationUnit', 'distance', 'distanceUnit']) {
+        for (const k of ['duration', 'durationUnit', 'distance', 'distanceUnit', 'calories']) {
           if (s[k]) ex[`swapped${k[0].toUpperCase()}${k.slice(1)}`] = String(s[k]);
         }
       }

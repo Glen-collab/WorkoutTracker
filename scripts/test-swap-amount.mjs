@@ -45,7 +45,7 @@ check('...and no max asked for', !ex.needsMax, ex.needsMax);
 check('the ski erg\'s 1000 m default doesn\'t follow a swap to a lift', !boxes(ex).some((b) => b.includes('1000')), boxes(ex));
 
 check('the starting amount is the exercise as it stands', JSON.stringify(day('straight-set', bench).ex.amount) ===
-  JSON.stringify({ sets: '3', reps: '10', duration: '', durationUnit: '', distance: '', distanceUnit: '' }), day('straight-set', bench).ex.amount);
+  JSON.stringify({ sets: '3', reps: '10', duration: '', durationUnit: '', distance: '', distanceUnit: '', calories: '' }), day('straight-set', bench).ex.amount);
 
 // The log: what was done, not the coach's numbers.
 const logged = (type, exercise, swap, tracking = {}) => {
@@ -75,7 +75,8 @@ check('circuit, prowler for time: a time box', JSON.stringify(boxes(ex)) === '["
 ({ ex } = day('amrap', lunge, { name: 'Prowler', sets: '1', distance: '20', distanceUnit: 'yd' }));
 check('amrap too', JSON.stringify(boxes(ex)) === '["Distance:distance=20 yd"]', boxes(ex));
 ({ ex } = day('conditioning', lunge, { name: 'Prowler', sets: '4', reps: '10' }));
-check('conditioning, prowler for reps: a reps box, not minutes and meters', JSON.stringify(boxes(ex)) === '["Reps:reps=10"]', boxes(ex));
+// A box per set in Conditioning (Glen, 2026-12-30: "only one block for the sets instead of three").
+check('conditioning, prowler for reps: a reps box each set, not minutes and meters', JSON.stringify(boxes(ex)) === '["Set 1:reps=10","Set 2:reps=10","Set 3:reps=10","Set 4:reps=10"]', boxes(ex));
 ({ ex } = day('conditioning', lunge, { name: 'Prowler', sets: '4', distance: '40', distanceUnit: 'yd' }));
 check('conditioning, prowler for distance: unchanged, a time box per set with 40 yd as the goal', boxes(ex).length === 4 && boxes(ex)[0] === 'Set 1:duration=Time+distance=40 yd', boxes(ex));
 ({ ex } = day('circuit', lunge));
